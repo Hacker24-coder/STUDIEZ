@@ -1,0 +1,427 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated student profile, visual preferences, and weekly goal configuration.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Immutable Firebase Auth UID matching the document ID."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Student display name shown in dashboard greeting, drawer, and settings."
+        },
+        "email": {
+          "type": "string",
+          "description": "Student email address from Google Sign-In."
+        },
+        "themeName": {
+          "type": "string",
+          "enum": ["Charcoal", "Off-white", "Charcoal & Orange", "Obsidian & Amber", "Midnight & Coral"],
+          "description": "Selected free visual theme preset."
+        },
+        "glassOpacity": {
+          "type": "number",
+          "description": "Liquid glass surface opacity between 0.0 (clear/flat) and 1.0 (frosted)."
+        },
+        "notificationsEnabled": {
+          "type": "boolean",
+          "description": "Whether task and exam reminders are enabled."
+        },
+        "notificationPromptShown": {
+          "type": "boolean",
+          "description": "Whether the notification prompt modal has been presented."
+        },
+        "timerSoundEnabled": {
+          "type": "boolean",
+          "description": "Whether focus timer completion plays a sound chime."
+        },
+        "timerVibrationEnabled": {
+          "type": "boolean",
+          "description": "Whether focus timer completion vibrates."
+        },
+        "taskRemindersEnabled": {
+          "type": "boolean",
+          "description": "Whether task due reminders are enabled."
+        },
+        "taskReminderLead": {
+          "type": "string",
+          "description": "Lead time before task deadlines."
+        },
+        "examRemindersEnabled": {
+          "type": "boolean",
+          "description": "Whether exam countdown reminders are enabled."
+        },
+        "examReminderLead": {
+          "type": "string",
+          "description": "Lead time before scheduled exams."
+        },
+        "rescheduledExamAlertsEnabled": {
+          "type": "boolean",
+          "description": "Whether alerts are sent when an exam date changes."
+        },
+        "premiumWaitlistJoined": {
+          "type": "boolean",
+          "description": "Whether the student joined the STUDIEZ Premium waitlist."
+        },
+        "planTier": {
+          "type": "string",
+          "enum": ["Free"],
+          "description": "User subscription tier (immutable by client)."
+        },
+        "weeklyTaskGoal": {
+          "type": "integer",
+          "description": "Target number of completed tasks per week."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp() on create."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp() on every write."
+        }
+      },
+      "required": [
+        "userId",
+        "displayName",
+        "email",
+        "themeName",
+        "glassOpacity",
+        "notificationsEnabled",
+        "notificationPromptShown",
+        "planTier",
+        "weeklyTaskGoal",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "StudyTask": {
+      "title": "StudyTask",
+      "description": "An actionable academic task with subject, due date, priority, and completion state.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "title": {
+          "type": "string",
+          "description": "Task title."
+        },
+        "subject": {
+          "type": "string",
+          "description": "Course code or subject label (e.g. MATH 204)."
+        },
+        "dueDateLabel": {
+          "type": "string",
+          "description": "Human-readable due date and time label (e.g. Today · 18:00)."
+        },
+        "dueDateIso": {
+          "type": "string",
+          "description": "ISO date string YYYY-MM-DD for calendar agenda mapping."
+        },
+        "priority": {
+          "type": "string",
+          "enum": ["LOW", "MED", "HIGH"],
+          "description": "Task priority level."
+        },
+        "completed": {
+          "type": "boolean",
+          "description": "Whether the task is completed."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "title",
+        "subject",
+        "dueDateLabel",
+        "dueDateIso",
+        "priority",
+        "completed",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "StudyExam": {
+      "title": "StudyExam",
+      "description": "An upcoming academic exam with countdown date, room, and preparation status.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "courseCode": {
+          "type": "string",
+          "description": "Course code (e.g. CHEM 102)."
+        },
+        "subject": {
+          "type": "string",
+          "description": "Exam title or subject (e.g. Organic Chemistry)."
+        },
+        "examDateLabel": {
+          "type": "string",
+          "description": "Display date label (e.g. Dec 11)."
+        },
+        "examDateIso": {
+          "type": "string",
+          "description": "ISO date string YYYY-MM-DD for countdown computation and calendar display."
+        },
+        "timeAndRoom": {
+          "type": "string",
+          "description": "Exam start time and room (e.g. 09:00 · Hall B)."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["SCHEDULED", "IN_PROGRESS", "READY"],
+          "description": "Preparation status."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "courseCode",
+        "subject",
+        "examDateLabel",
+        "examDateIso",
+        "timeAndRoom",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "TimetableDay": {
+      "title": "TimetableDay",
+      "description": "A row in the weekly timetable grid representing a weekday.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "name": {
+          "type": "string",
+          "description": "Full day display name (e.g. Monday)."
+        },
+        "shortLabel": {
+          "type": "string",
+          "description": "Short row header label (e.g. Mon)."
+        },
+        "sortOrder": {
+          "type": "integer",
+          "description": "Row display order."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "name",
+        "shortLabel",
+        "sortOrder",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "TimetablePeriod": {
+      "title": "TimetablePeriod",
+      "description": "A column in the weekly timetable grid representing a class period.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "label": {
+          "type": "string",
+          "description": "Full period label (e.g. Period 1 · 08:30)."
+        },
+        "shortCode": {
+          "type": "string",
+          "description": "Short column header code (e.g. P1)."
+        },
+        "timeLabel": {
+          "type": "string",
+          "description": "Start time label (e.g. 08:30)."
+        },
+        "sortOrder": {
+          "type": "integer",
+          "description": "Column display order."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "label",
+        "shortCode",
+        "timeLabel",
+        "sortOrder",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "TimetableEntry": {
+      "title": "TimetableEntry",
+      "description": "A scheduled class placed at a specific day row and period column.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "dayId": {
+          "type": "string",
+          "description": "ID of the TimetableDay row."
+        },
+        "periodId": {
+          "type": "string",
+          "description": "ID of the TimetablePeriod column."
+        },
+        "subject": {
+          "type": "string",
+          "description": "Class name (empty string for Free slot)."
+        },
+        "room": {
+          "type": "string",
+          "description": "Classroom or hall label."
+        },
+        "highlighted": {
+          "type": "boolean",
+          "description": "Whether the cell is accented in orange."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "dayId",
+        "periodId",
+        "subject",
+        "room",
+        "highlighted",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "FocusSession": {
+      "title": "FocusSession",
+      "description": "A completed focus timer session contributing to daily study minutes and calendar agenda.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "label": {
+          "type": "string",
+          "description": "Session title (e.g. Deep Study Session)."
+        },
+        "durationMinutes": {
+          "type": "integer",
+          "description": "Completed focus duration in minutes (1..240)."
+        },
+        "dateIso": {
+          "type": "string",
+          "description": "ISO date YYYY-MM-DD when the session was completed."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "label",
+        "durationMinutes",
+        "dateIso",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Per-user profile and settings document isolated by Firebase Auth UID."
+    },
+    "/users/{userId}/tasks/{taskId}": {
+      "schema": { "$ref": "#/entities/StudyTask" },
+      "description": "Per-user academic tasks subcollection."
+    },
+    "/users/{userId}/exams/{examId}": {
+      "schema": { "$ref": "#/entities/StudyExam" },
+      "description": "Per-user scheduled exams subcollection."
+    },
+    "/users/{userId}/timetableDays/{dayId}": {
+      "schema": { "$ref": "#/entities/TimetableDay" },
+      "description": "Per-user timetable weekday row definitions."
+    },
+    "/users/{userId}/timetablePeriods/{periodId}": {
+      "schema": { "$ref": "#/entities/TimetablePeriod" },
+      "description": "Per-user timetable period column definitions."
+    },
+    "/users/{userId}/timetableEntries/{entryId}": {
+      "schema": { "$ref": "#/entities/TimetableEntry" },
+      "description": "Per-user scheduled classes mapped to timetable day and period."
+    },
+    "/users/{userId}/focusSessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/FocusSession" },
+      "description": "Per-user completed focus timer sessions."
+    }
+  }
+}

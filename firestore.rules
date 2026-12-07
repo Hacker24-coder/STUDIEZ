@@ -1,0 +1,338 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Global Hardened Primitives ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    // --- Entity Validation Blueprints (Anti-Update-Gap) ---
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll([
+               'userId', 'displayName', 'email', 'themeName', 'glassOpacity',
+               'notificationsEnabled', 'notificationPromptShown', 'planTier',
+               'weeklyTaskGoal', 'createdAt', 'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'userId', 'displayName', 'email', 'themeName', 'glassOpacity',
+               'notificationsEnabled', 'notificationPromptShown', 'planTier',
+               'weeklyTaskGoal', 'createdAt', 'updatedAt',
+               'timerSoundEnabled', 'timerVibrationEnabled',
+               'taskRemindersEnabled', 'taskReminderLead',
+               'examRemindersEnabled', 'examReminderLead',
+               'rescheduledExamAlertsEnabled', 'premiumWaitlistJoined'
+             ]) &&
+             data.userId == userId &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60 &&
+             data.email is string && data.email.size() <= 120 &&
+             data.themeName in ['Charcoal', 'Off-white', 'Charcoal & Orange', 'Obsidian & Amber', 'Midnight & Coral'] &&
+             data.glassOpacity is number && data.glassOpacity >= 0.0 && data.glassOpacity <= 1.0 &&
+             data.notificationsEnabled is bool &&
+             data.notificationPromptShown is bool &&
+             data.planTier == 'Free' &&
+             data.weeklyTaskGoal is int && data.weeklyTaskGoal >= 1 && data.weeklyTaskGoal <= 100 &&
+             (!('timerSoundEnabled' in data) || data.timerSoundEnabled is bool) &&
+             (!('timerVibrationEnabled' in data) || data.timerVibrationEnabled is bool) &&
+             (!('taskRemindersEnabled' in data) || data.taskRemindersEnabled is bool) &&
+             (!('taskReminderLead' in data) || (data.taskReminderLead is string && data.taskReminderLead.size() <= 30)) &&
+             (!('examRemindersEnabled' in data) || data.examRemindersEnabled is bool) &&
+             (!('examReminderLead' in data) || (data.examReminderLead is string && data.examReminderLead.size() <= 30)) &&
+             (!('rescheduledExamAlertsEnabled' in data) || data.rescheduledExamAlertsEnabled is bool) &&
+             (!('premiumWaitlistJoined' in data) || data.premiumWaitlistJoined is bool) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidStudyTask(data, userId) {
+      return data.keys().hasAll([
+               'userId', 'title', 'subject', 'dueDateLabel', 'dueDateIso',
+               'priority', 'completed', 'createdAt', 'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'userId', 'title', 'subject', 'dueDateLabel', 'dueDateIso',
+               'priority', 'completed', 'createdAt', 'updatedAt'
+             ]) &&
+             data.userId == userId &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             data.subject is string && data.subject.size() <= 60 &&
+             data.dueDateLabel is string && data.dueDateLabel.size() <= 40 &&
+             data.dueDateIso is string && data.dueDateIso.size() <= 16 &&
+             data.priority in ['LOW', 'MED', 'HIGH'] &&
+             data.completed is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidStudyExam(data, userId) {
+      return data.keys().hasAll([
+               'userId', 'courseCode', 'subject', 'examDateLabel', 'examDateIso',
+               'timeAndRoom', 'status', 'createdAt', 'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'userId', 'courseCode', 'subject', 'examDateLabel', 'examDateIso',
+               'timeAndRoom', 'status', 'createdAt', 'updatedAt'
+             ]) &&
+             data.userId == userId &&
+             data.courseCode is string && data.courseCode.size() <= 30 &&
+             data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 120 &&
+             data.examDateLabel is string && data.examDateLabel.size() >= 1 && data.examDateLabel.size() <= 40 &&
+             data.examDateIso is string && data.examDateIso.size() <= 16 &&
+             data.timeAndRoom is string && data.timeAndRoom.size() <= 60 &&
+             data.status in ['SCHEDULED', 'IN_PROGRESS', 'READY'] &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidTimetableDay(data, userId) {
+      return data.keys().hasAll([
+               'userId', 'name', 'shortLabel', 'sortOrder', 'createdAt', 'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'userId', 'name', 'shortLabel', 'sortOrder', 'createdAt', 'updatedAt'
+             ]) &&
+             data.userId == userId &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 40 &&
+             data.shortLabel is string && data.shortLabel.size() >= 1 && data.shortLabel.size() <= 10 &&
+             data.sortOrder is int && data.sortOrder >= 0 && data.sortOrder <= 50 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidTimetablePeriod(data, userId) {
+      return data.keys().hasAll([
+               'userId', 'label', 'shortCode', 'timeLabel', 'sortOrder', 'createdAt', 'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'userId', 'label', 'shortCode', 'timeLabel', 'sortOrder', 'createdAt', 'updatedAt'
+             ]) &&
+             data.userId == userId &&
+             data.label is string && data.label.size() >= 1 && data.label.size() <= 40 &&
+             data.shortCode is string && data.shortCode.size() >= 1 && data.shortCode.size() <= 10 &&
+             data.timeLabel is string && data.timeLabel.size() <= 20 &&
+             data.sortOrder is int && data.sortOrder >= 0 && data.sortOrder <= 50 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidTimetableEntry(data, userId) {
+      return data.keys().hasAll([
+               'userId', 'dayId', 'periodId', 'subject', 'room', 'highlighted', 'createdAt', 'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'userId', 'dayId', 'periodId', 'subject', 'room', 'highlighted', 'createdAt', 'updatedAt'
+             ]) &&
+             data.userId == userId &&
+             isValidId(data.dayId) &&
+             isValidId(data.periodId) &&
+             data.subject is string && data.subject.size() <= 60 &&
+             data.room is string && data.room.size() <= 40 &&
+             data.highlighted is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidFocusSession(data, userId) {
+      return data.keys().hasAll([
+               'userId', 'label', 'durationMinutes', 'dateIso', 'createdAt', 'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'userId', 'label', 'durationMinutes', 'dateIso', 'createdAt', 'updatedAt'
+             ]) &&
+             data.userId == userId &&
+             data.label is string && data.label.size() >= 1 && data.label.size() <= 80 &&
+             data.durationMinutes is int && data.durationMinutes >= 1 && data.durationMinutes <= 240 &&
+             data.dateIso is string && data.dateIso.size() >= 1 && data.dateIso.size() <= 16 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    // --- User Root Profile (PII Isolated to Owner Only) ---
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().planTier == existing().planTier &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'displayName', 'email', 'themeName', 'glassOpacity',
+                         'notificationsEnabled', 'notificationPromptShown',
+                         'timerSoundEnabled', 'timerVibrationEnabled',
+                         'taskRemindersEnabled', 'taskReminderLead',
+                         'examRemindersEnabled', 'examReminderLead',
+                         'rescheduledExamAlertsEnabled', 'premiumWaitlistJoined',
+                         'weeklyTaskGoal', 'updatedAt'
+                       ]);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      // --- Tasks Subcollection ---
+      match /tasks/{taskId} {
+        allow get: if isOwner(userId) && isValidId(taskId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(taskId) &&
+                         isValidStudyTask(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(taskId) &&
+                         isValidStudyTask(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         (
+                           // Action: Toggle completion
+                           incoming().diff(existing()).affectedKeys().hasOnly(['completed', 'updatedAt']) ||
+                           // Action: Edit task details
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'title', 'subject', 'dueDateLabel', 'dueDateIso',
+                             'priority', 'completed', 'updatedAt'
+                           ])
+                         );
+
+        allow delete: if isOwner(userId) && isValidId(taskId);
+      }
+
+      // --- Exams Subcollection ---
+      match /exams/{examId} {
+        allow get: if isOwner(userId) && isValidId(examId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(examId) &&
+                         isValidStudyExam(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(examId) &&
+                         isValidStudyExam(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         (
+                           // Action: Update preparation status
+                           incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']) ||
+                           // Action: Edit exam details
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'courseCode', 'subject', 'examDateLabel', 'examDateIso',
+                             'timeAndRoom', 'status', 'updatedAt'
+                           ])
+                         );
+
+        allow delete: if isOwner(userId) && isValidId(examId);
+      }
+
+      // --- Timetable Days (Rows) Subcollection ---
+      match /timetableDays/{dayId} {
+        allow get: if isOwner(userId) && isValidId(dayId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(dayId) &&
+                         isValidTimetableDay(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(dayId) &&
+                         isValidTimetableDay(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'name', 'shortLabel', 'sortOrder', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(dayId);
+      }
+
+      // --- Timetable Periods (Columns) Subcollection ---
+      match /timetablePeriods/{periodId} {
+        allow get: if isOwner(userId) && isValidId(periodId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(periodId) &&
+                         isValidTimetablePeriod(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(periodId) &&
+                         isValidTimetablePeriod(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'label', 'shortCode', 'timeLabel', 'sortOrder', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(periodId);
+      }
+
+      // --- Timetable Class Entries Subcollection ---
+      match /timetableEntries/{entryId} {
+        allow get: if isOwner(userId) && isValidId(entryId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(entryId) &&
+                         isValidTimetableEntry(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(entryId) &&
+                         isValidTimetableEntry(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().dayId == existing().dayId &&
+                         incoming().periodId == existing().periodId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'subject', 'room', 'highlighted', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(entryId);
+      }
+
+      // --- Focus Sessions Subcollection ---
+      match /focusSessions/{sessionId} {
+        allow get: if isOwner(userId) && isValidId(sessionId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(sessionId) &&
+                         isValidFocusSession(incoming(), userId);
+
+        allow update: if false;
+
+        allow delete: if isOwner(userId) && isValidId(sessionId);
+      }
+    }
+  }
+}
