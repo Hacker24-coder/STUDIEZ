@@ -1,0 +1,6 @@
+{
+  "name": "STUDIEZ",
+  "description": "A sleek Charcoal & Orange glassmorphic student planner for tasks, weekly timetables, exam countdowns, calendar agenda, and deep focus sessions.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

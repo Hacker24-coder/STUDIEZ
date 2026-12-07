@@ -1,0 +1,169 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>01 · Splash — STUDIEZ</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="e5fbdb07ca13c32a===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#FF7A1A',
+        'on-primary': '#151517',
+        'primary-soft': '#FF8D47',
+        'primary-container': '#331200',
+        'on-primary-container': '#FFDBCA',
+        'surface': '#151517',
+        'on-surface': '#EDEBE6',
+        'surface-card': '#1E1E21',
+        'on-surface-card': '#EDEBE6',
+        'surface-elevated': '#26262A',
+        'on-surface-elevated': '#EDEBE6',
+        'surface-black': '#0B0B0C',
+        'on-surface-muted': '#9A9A9F',
+        'neutral-accent': '#D8D6D0',
+        'on-neutral-accent': '#151517',
+        'outline': '#303032',
+        'outline-subtle': '#242427',
+        'error': '#D83E44',
+        'on-error': '#070707',
+        'error-container': '#410006',
+        'on-error-container': '#FFDAD8',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '16px',
+        'lg': '20px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '32px',
+        'page-margin': '20px',
+      },
+      fontFamily: {
+        'display': ['"Inter"', 'sans-serif'],
+        'headline': ['"Inter"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'mono': ['"Spline Sans Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['40px', { lineHeight: '44px', letterSpacing: '-0.8px', fontWeight: '700' }],
+        'display-lg-mobile': ['32px', { lineHeight: '36px', letterSpacing: '-0.6px', fontWeight: '700' }],
+        'headline-lg': ['28px', { lineHeight: '34px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-md': ['22px', { lineHeight: '28px', letterSpacing: '-0.3px', fontWeight: '700' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'body-lg': ['15px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '500' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.2px', fontWeight: '500' }],
+        'mono-lg': ['32px', { lineHeight: '38px', letterSpacing: '0px', fontWeight: '600' }],
+        'mono-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'surface-enter': '280ms',
+        'surface-exit': '180ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.22, 1, 0.36, 1)',
+        'surface-exit': 'cubic-bezier(0.4, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Spline+Sans+Mono:wght@500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    @keyframes drawSOutline {
+      0% { stroke-dashoffset: 1100; opacity: 1; }
+      70% { stroke-dashoffset: 0; opacity: 1; }
+      100% { stroke-dashoffset: 0; opacity: 0; }
+    }
+    @keyframes fadeSFill {
+      0%, 55% { opacity: 0; }
+      100% { opacity: 1; }
+    }
+    @keyframes shineSweep {
+      0%, 60% { transform: translateX(-260px) rotate(20deg); opacity: 0; }
+      75% { opacity: 0.45; }
+      100% { transform: translateX(260px) rotate(20deg); opacity: 0; }
+    }
+    .s-outline-draw {
+      stroke-dasharray: 1100;
+      stroke-dashoffset: 0;
+      animation: drawSOutline 2.2s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    .s-fill-fade {
+      animation: fadeSFill 2.2s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    .s-shine {
+      animation: shineSweep 2.6s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+  </style>
+</head>
+<body class="bg-surface-black text-on-surface font-body antialiased">
+  <main class="min-h-screen w-full bg-surface-black flex flex-col items-center justify-between px-page-margin py-section">
+    <div class="h-8"></div>
+
+    <div class="flex flex-col items-center gap-gutter-xl">
+      <!-- STUDIEZ Splash Intro Animation (from studiez-logo-animation-dark-629845.json) -->
+      <div class="relative w-36 h-36 rounded-xl bg-surface-black border border-white/[0.12] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] flex items-center justify-center overflow-hidden">
+        <svg viewBox="-180 -180 360 360" class="w-28 h-28" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="STUDIEZ Logo">
+          <defs>
+            <clipPath id="s-clip">
+              <polygon points="141.47,33.11 138.96,24.08 133.95,15.05 126.92,7.53 120.4,3.01 75.75,-18.06 -0.5,-55.69 -5.52,-56.19 -46.15,-33.61 81.77,29.6 84.28,32.11 85.28,35.12 84.28,38.63 81.77,41.14 -12.54,93.31 -16.05,92.31 -92.31,56.19 -93.81,56.19 -150,87.29 -22.58,145.48 -17.06,146.99 -11.54,146.99 -7.53,145.99 55.69,110.37 91.3,90.8 117.89,77.26 123.91,73.24 133.44,64.21 138.46,55.69 141.47,45.65"></polygon>
+              <polygon points="150,-79.26 66.72,-118.9 13.04,-145.48 7.53,-146.99 -1,-146.99 -5.02,-145.99 -54.18,-117.89 -123.41,-81.27 -131.44,-76.25 -135.95,-72.74 -141.97,-66.22 -147.49,-56.69 -150,-47.66 -150,-35.62 -147.99,-28.09 -143.98,-20.07 -135.95,-11.04 -128.93,-6.02 -11.04,51.67 -5.02,53.68 39.63,28.6 -88.8,-35.62 -91.81,-40.13 -91.3,-44.15 -89.3,-46.66 2.01,-96.82 28.6,-84.78 98.33,-51.17 99.83,-51.17"></polygon>
+            </clipPath>
+          </defs>
+          <!-- Fill layer -->
+          <g class="s-fill-fade" fill="#EEECE8">
+            <polygon points="141.47,33.11 138.96,24.08 133.95,15.05 126.92,7.53 120.4,3.01 75.75,-18.06 -0.5,-55.69 -5.52,-56.19 -46.15,-33.61 81.77,29.6 84.28,32.11 85.28,35.12 84.28,38.63 81.77,41.14 -12.54,93.31 -16.05,92.31 -92.31,56.19 -93.81,56.19 -150,87.29 -22.58,145.48 -17.06,146.99 -11.54,146.99 -7.53,145.99 55.69,110.37 91.3,90.8 117.89,77.26 123.91,73.24 133.44,64.21 138.46,55.69 141.47,45.65"></polygon>
+            <polygon points="150,-79.26 66.72,-118.9 13.04,-145.48 7.53,-146.99 -1,-146.99 -5.02,-145.99 -54.18,-117.89 -123.41,-81.27 -131.44,-76.25 -135.95,-72.74 -141.97,-66.22 -147.49,-56.69 -150,-47.66 -150,-35.62 -147.99,-28.09 -143.98,-20.07 -135.95,-11.04 -128.93,-6.02 -11.04,51.67 -5.02,53.68 39.63,28.6 -88.8,-35.62 -91.81,-40.13 -91.3,-44.15 -89.3,-46.66 2.01,-96.82 28.6,-84.78 98.33,-51.17 99.83,-51.17"></polygon>
+          </g>
+          <!-- Outline draw-on layer -->
+          <g class="s-outline-draw" stroke="#EEECE8" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="141.47,33.11 138.96,24.08 133.95,15.05 126.92,7.53 120.4,3.01 75.75,-18.06 -0.5,-55.69 -5.52,-56.19 -46.15,-33.61 81.77,29.6 84.28,32.11 85.28,35.12 84.28,38.63 81.77,41.14 -12.54,93.31 -16.05,92.31 -92.31,56.19 -93.81,56.19 -150,87.29 -22.58,145.48 -17.06,146.99 -11.54,146.99 -7.53,145.99 55.69,110.37 91.3,90.8 117.89,77.26 123.91,73.24 133.44,64.21 138.46,55.69 141.47,45.65"></polygon>
+            <polygon points="150,-79.26 66.72,-118.9 13.04,-145.48 7.53,-146.99 -1,-146.99 -5.02,-145.99 -54.18,-117.89 -123.41,-81.27 -131.44,-76.25 -135.95,-72.74 -141.97,-66.22 -147.49,-56.69 -150,-47.66 -150,-35.62 -147.99,-28.09 -143.98,-20.07 -135.95,-11.04 -128.93,-6.02 -11.04,51.67 -5.02,53.68 39.63,28.6 -88.8,-35.62 -91.81,-40.13 -91.3,-44.15 -89.3,-46.66 2.01,-96.82 28.6,-84.78 98.33,-51.17 99.83,-51.17"></polygon>
+          </g>
+          <!-- Diagonal shine sweep -->
+          <g clip-path="url(#s-clip)">
+            <rect x="-17" y="-210" width="34" height="420" fill="#FFFFFF" class="s-shine" style="transform-box: fill-box; transform-origin: center;"></rect>
+          </g>
+        </svg>
+      </div>
+
+      <div class="flex flex-col items-center gap-gutter-xs text-center">
+        <h1 class="font-display text-display-lg-mobile tracking-widest text-on-surface" data-design-text-token="display-lg-mobile">STUDIEZ</h1>
+        <p class="font-body text-body-md text-on-surface-muted" data-design-text-token="body-md">Plan smarter. Make progress.</p>
+      </div>
+    </div>
+
+    <div class="flex flex-col items-center gap-gutter-sm pb-gutter-md">
+      <div class="w-32 h-1 rounded-full bg-white/[0.15]"></div>
+    </div>
+  </main>
+
+
+</body></html>

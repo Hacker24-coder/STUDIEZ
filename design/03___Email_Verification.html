@@ -1,0 +1,150 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>03 · Email Verification — STUDIEZ</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="e5fbdb07ca13c32a===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#FF7A1A',
+        'on-primary': '#151517',
+        'primary-soft': '#FF8D47',
+        'primary-container': '#331200',
+        'on-primary-container': '#FFDBCA',
+        'surface': '#151517',
+        'on-surface': '#EDEBE6',
+        'surface-card': '#1E1E21',
+        'on-surface-card': '#EDEBE6',
+        'surface-elevated': '#26262A',
+        'on-surface-elevated': '#EDEBE6',
+        'surface-black': '#0B0B0C',
+        'on-surface-muted': '#9A9A9F',
+        'neutral-accent': '#D8D6D0',
+        'on-neutral-accent': '#151517',
+        'outline': '#303032',
+        'outline-subtle': '#242427',
+        'error': '#D83E44',
+        'on-error': '#070707',
+        'error-container': '#410006',
+        'on-error-container': '#FFDAD8',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '16px',
+        'lg': '20px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '32px',
+        'page-margin': '20px',
+      },
+      fontFamily: {
+        'display': ['"Inter"', 'sans-serif'],
+        'headline': ['"Inter"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'mono': ['"Spline Sans Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['40px', { lineHeight: '44px', letterSpacing: '-0.8px', fontWeight: '700' }],
+        'display-lg-mobile': ['32px', { lineHeight: '36px', letterSpacing: '-0.6px', fontWeight: '700' }],
+        'headline-lg': ['28px', { lineHeight: '34px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-md': ['22px', { lineHeight: '28px', letterSpacing: '-0.3px', fontWeight: '700' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'body-lg': ['15px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '500' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.2px', fontWeight: '500' }],
+        'mono-lg': ['32px', { lineHeight: '38px', letterSpacing: '0px', fontWeight: '600' }],
+        'mono-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'surface-enter': '280ms',
+        'surface-exit': '180ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.22, 1, 0.36, 1)',
+        'surface-exit': 'cubic-bezier(0.4, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Spline+Sans+Mono:wght@500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-surface text-on-surface font-body antialiased">
+  <main class="min-h-screen w-full bg-surface flex flex-col justify-between px-page-margin py-section">
+    <!-- Top Back Bar -->
+    <header class="flex items-center justify-between">
+      <button data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Back to sign in" class="inline-flex items-center justify-center w-10 h-10 rounded-full bg-surface-elevated/70 backdrop-blur-xl border border-white/[0.12] text-on-surface shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]">
+        <span class="material-symbols-outlined text-[20px]" aria-hidden="true">arrow_back</span>
+      </button>
+      <span class="font-title text-title-md text-on-surface" data-design-text-token="title-md">Verification</span>
+      <div class="w-10 h-10"></div>
+    </header>
+
+    <!-- OTP Card -->
+    <section class="flex flex-col gap-gutter-xl my-auto">
+      <div class="flex flex-col gap-gutter-sm text-center">
+        <div class="w-14 h-14 mx-auto rounded-xl bg-surface-card/75 backdrop-blur-xl border border-white/[0.12] flex items-center justify-center mb-gutter-xs">
+          <span class="material-symbols-outlined text-primary text-[28px]" aria-hidden="true">mark_email_read</span>
+        </div>
+        <h1 class="font-headline text-headline-lg text-on-surface" data-design-text-token="headline-lg">Check your email</h1>
+        <p class="font-body text-body-md text-on-surface-muted text-pretty" data-design-text-token="body-md">
+          Enter the 6-digit code sent to <span class="text-on-surface font-medium">maya.chen@icloud.com</span>
+        </p>
+      </div>
+
+      <!-- 6 Separate OTP Boxes -->
+      <div class="grid grid-cols-6 gap-gutter-sm">
+        <input type="text" maxlength="1" value="4" aria-label="Digit 1" class="h-14 w-full text-center rounded-md bg-surface-card/75 backdrop-blur-xl border border-primary text-on-surface font-mono text-headline-md tabular-nums focus-visible:ring-2 focus-visible:ring-primary focus:outline-none">
+        <input type="text" maxlength="1" value="8" aria-label="Digit 2" class="h-14 w-full text-center rounded-md bg-surface-card/75 backdrop-blur-xl border border-primary text-on-surface font-mono text-headline-md tabular-nums focus-visible:ring-2 focus-visible:ring-primary focus:outline-none">
+        <input type="text" maxlength="1" value="2" aria-label="Digit 3" class="h-14 w-full text-center rounded-md bg-surface-card/75 backdrop-blur-xl border border-primary text-on-surface font-mono text-headline-md tabular-nums focus-visible:ring-2 focus-visible:ring-primary focus:outline-none">
+        <input type="text" maxlength="1" value="9" aria-label="Digit 4" class="h-14 w-full text-center rounded-md bg-surface-card/75 backdrop-blur-xl border border-white/[0.12] text-on-surface font-mono text-headline-md tabular-nums focus:border-primary focus-visible:ring-2 focus-visible:ring-primary focus:outline-none">
+        <input type="text" maxlength="1" value placeholder="·" aria-label="Digit 5" class="h-14 w-full text-center rounded-md bg-surface-card/75 backdrop-blur-xl border border-white/[0.12] text-on-surface placeholder:text-on-surface-muted font-mono text-headline-md tabular-nums focus:border-primary focus-visible:ring-2 focus-visible:ring-primary focus:outline-none">
+        <input type="text" maxlength="1" value placeholder="·" aria-label="Digit 6" class="h-14 w-full text-center rounded-md bg-surface-card/75 backdrop-blur-xl border border-white/[0.12] text-on-surface placeholder:text-on-surface-muted font-mono text-headline-md tabular-nums focus:border-primary focus-visible:ring-2 focus-visible:ring-primary focus:outline-none">
+      </div>
+
+      <div class="flex items-center justify-center gap-gutter-xs">
+        <span class="font-body text-body-md text-on-surface-muted" data-design-text-token="body-md">Didn&#39;t receive it?</span>
+        <button type="button" class="font-label text-label-lg text-primary hover:text-primary-soft">
+          <span data-design-text-token="label-lg">Resend code</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- Glass Confirm Area -->
+    <footer class="rounded-xl bg-surface-card/75 backdrop-blur-xl border border-white/[0.12] p-gutter-lg shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] flex flex-col gap-gutter-sm">
+      <button data-component-id="button-primary" data-component-type="button" data-component-variant="primary" type="button" class="w-full py-gutter-md px-gutter-xl rounded-full bg-primary text-on-primary font-label text-label-lg">
+        <span data-design-text-token="label-lg">Confirm &amp; Continue</span>
+      </button>
+      <p class="font-body text-label-md text-on-surface-muted text-center tabular-nums" data-design-text-token="label-md">Code expires in 04:42</p>
+    </footer>
+  </main>
+
+
+</body></html>
