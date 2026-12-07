@@ -70,6 +70,8 @@ import com.example.ai.AiAssistantUiState
 import com.example.ai.AiChatMessage
 import com.example.ui.components.StudiezCircularIconButton
 import com.example.ui.components.StudiezGlassCard
+import com.example.ui.components.StudiezPrimaryButton
+import com.example.ui.components.StudiezSecondaryButton
 import com.example.ui.components.StudiezTopBar
 import com.example.ui.theme.LocalStudiezColors
 import kotlinx.coroutines.Dispatchers
@@ -86,9 +88,15 @@ private val QUICK_PROMPTS = listOf(
 @Composable
 fun AiAssistantScreen(
     uiState: AiAssistantUiState,
+    isPremium: Boolean,
+    waitlistJoined: Boolean,
     openTaskCount: Int,
     upcomingExamCount: Int,
+    notesCount: Int,
+    onOpenDrawer: () -> Unit,
     onBack: () -> Unit,
+    onOpenPricing: () -> Unit,
+    onJoinWaitlist: () -> Unit,
     onSendMessage: (text: String, attachedBitmap: Bitmap?, attachedLabel: String?) -> Unit,
     onClearChat: () -> Unit,
     onDismissError: () -> Unit,
@@ -99,6 +107,104 @@ fun AiAssistantScreen(
     val scope = rememberCoroutineScope()
     val extended = LocalStudiezColors.current
     val primary = MaterialTheme.colorScheme.primary
+
+    if (!isPremium) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            StudiezTopBar(
+                title = "AI",
+                onMenuClick = onOpenDrawer,
+            )
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .navigationBarsPadding()
+                    .padding(horizontal = 20.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                StudiezGlassCard(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .widthIn(max = 460.dp)
+                        .testTag("ai_premium_locked_card"),
+                    borderColor = primary.copy(alpha = 0.42f),
+                    contentPadding = PaddingValues(24.dp),
+                ) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(16.dp),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(58.dp)
+                                .clip(RoundedCornerShape(18.dp))
+                                .background(primary.copy(alpha = 0.16f))
+                                .border(1.dp, primary.copy(alpha = 0.36f), RoundedCornerShape(18.dp)),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.AutoAwesome,
+                                contentDescription = null,
+                                tint = primary,
+                                modifier = Modifier.size(28.dp),
+                            )
+                        }
+
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .clip(CircleShape)
+                                    .background(primary.copy(alpha = 0.15f))
+                                    .padding(horizontal = 10.dp, vertical = 4.dp),
+                            ) {
+                                Text(
+                                    text = "Premium",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = primary,
+                                )
+                            }
+                            Text(
+                                text = "STUDIEZ AI",
+                                style = MaterialTheme.typography.headlineMedium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                textAlign = TextAlign.Center,
+                            )
+                            Text(
+                                text = "Unlock your full-app AI study assistant across dashboard, tasks, timetable, calendar, focus timer, exams, notes, and settings.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = extended.onSurfaceMuted,
+                                textAlign = TextAlign.Center,
+                            )
+                        }
+
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            StudiezPrimaryButton(
+                                text = if (waitlistJoined) "You're on the Premium waitlist" else "Upgrade to Paid Premium",
+                                enabled = !waitlistJoined,
+                                onClick = onJoinWaitlist,
+                                modifier = Modifier.fillMaxWidth(),
+                                testTagName = "ai_locked_upgrade_button",
+                            )
+                            StudiezSecondaryButton(
+                                text = "View Plans & Pricing",
+                                onClick = onOpenPricing,
+                                modifier = Modifier.fillMaxWidth(),
+                                testTagName = "ai_locked_view_pricing_button",
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        return
+    }
+
     val listState = rememberLazyListState()
 
     var inputText by remember { mutableStateOf("") }
@@ -149,8 +255,8 @@ fun AiAssistantScreen(
             .imePadding(),
     ) {
         StudiezTopBar(
-            title = "AI Study Assistant",
-            onBackClick = onBack,
+            title = "AI",
+            onMenuClick = onOpenDrawer,
             trailingContent = {
                 if (uiState.messages.isNotEmpty()) {
                     StudiezCircularIconButton(
@@ -205,13 +311,13 @@ fun AiAssistantScreen(
                                 )
                             }
                             Text(
-                                text = "STUDIEZ AI Study Assistant",
+                                text = "STUDIEZ AI",
                                 style = MaterialTheme.typography.headlineMedium,
                                 color = MaterialTheme.colorScheme.onSurface,
                                 textAlign = TextAlign.Center,
                             )
                             Text(
-                                text = "Aware of your $openTaskCount open tasks and $upcomingExamCount upcoming exams. Ask a study question or attach a whiteboard or textbook photo.",
+                                text = "Connected to your dashboard, $openTaskCount open tasks, timetable, calendar, focus timer, $upcomingExamCount exams, $notesCount notes, and preferences (account details stay private).",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = extended.onSurfaceMuted,
                                 textAlign = TextAlign.Center,

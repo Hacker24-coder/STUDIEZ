@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -9,23 +10,26 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.CalendarViewWeek
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.CheckCircleOutline
+import androidx.compose.material.icons.rounded.School
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -33,6 +37,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -49,9 +56,14 @@ import com.example.data.StudiezRepository
 import com.example.data.StudyTask
 import com.example.data.TaskPriority
 import com.example.ui.components.StudiezGlassCard
+import com.example.ui.components.StudiezLiquidDropAnchor
+import com.example.ui.components.StudiezLiquidDropItem
 import com.example.ui.components.StudiezPrimaryButton
+import com.example.ui.theme.LocalFontScale
 import com.example.ui.theme.LocalStudiezColors
+import com.example.ui.theme.LocalTransitionStyle
 import com.example.ui.theme.StudiezMonoStyles
+import com.example.ui.theme.StudiezMotion
 import com.example.viewmodel.StudiezDashboardData
 import com.example.viewmodel.StudiezViewModel
 import java.util.Calendar
@@ -60,6 +72,10 @@ import java.util.Calendar
 fun HomeDashboardScreen(
     data: StudiezDashboardData,
     onQuickAddTask: () -> Unit,
+    onQuickAddExam: () -> Unit,
+    onQuickEditTimetable: () -> Unit,
+    onQuickOpenCalendar: () -> Unit,
+    onQuickStartFocus: () -> Unit,
     onToggleTask: (StudyTask) -> Unit,
     onOpenTasks: () -> Unit,
     onOpenExams: () -> Unit,
@@ -67,15 +83,22 @@ fun HomeDashboardScreen(
     onOpenTimetable: () -> Unit,
 ) {
     val extended = LocalStudiezColors.current
+    val transitionStyle = LocalTransitionStyle.current
+    val fontScale = LocalFontScale.current
     val primary = MaterialTheme.colorScheme.primary
     val todayIso = StudiezRepository.todayIsoDate()
+    val circleBadgeSize = (72f * fontScale.coerceIn(0.95f, 1.22f)).dp
 
     val firstName = data.profile.displayName.trim().substringBefore(" ").ifBlank { "Student" }
     val activeTasks = data.tasks.filter { !it.completed }
     val completedCount = data.tasks.count { it.completed }
-    val totalGoal = maxOf(data.tasks.size, data.profile.weeklyTaskGoal.toInt().coerceAtLeast(1))
-    val completionFraction = if (totalGoal > 0) (completedCount.toFloat() / totalGoal.toFloat()).coerceIn(0f, 1f) else 0f
-    // When starter data is present with 1 completed task, show real ratio cleanly
+    val totalTasks = data.tasks.size
+    val taskUnit = if (totalTasks == 1) "task" else "tasks"
+    val completionFraction = if (totalTasks > 0) {
+        (completedCount.toFloat() / totalTasks.toFloat()).coerceIn(0f, 1f)
+    } else {
+        0f
+    }
     val displayPercent = (completionFraction * 100).toInt()
     val animatedSweep by animateFloatAsState(
         targetValue = 360f * completionFraction,
@@ -118,10 +141,10 @@ fun HomeDashboardScreen(
             contentPadding = PaddingValues(
                 start = 20.dp,
                 end = 20.dp,
-                top = 20.dp,
-                bottom = 112.dp,
+                top = 22.dp,
+                bottom = 132.dp,
             ),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            verticalArrangement = Arrangement.spacedBy(22.dp),
         ) {
             // Greeting & Quick Add
             item {
@@ -132,7 +155,7 @@ fun HomeDashboardScreen(
                 ) {
                     Column(
                         modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
                         Text(
                             text = StudiezViewModel.formatTodayHeader(),
@@ -148,107 +171,179 @@ fun HomeDashboardScreen(
                         )
                     }
 
-                    StudiezPrimaryButton(
-                        text = stringResource(R.string.quick_add),
-                        leadingIcon = Icons.Rounded.Add,
-                        onClick = onQuickAddTask,
-                        testTagName = "dashboard_quick_add_button",
-                    )
+                    Spacer(Modifier.width(12.dp))
+
+                    StudiezLiquidDropAnchor(
+                        preferredAlignment = Alignment.TopEnd,
+                        verticalGap = 10.dp,
+                        headerLabel = "QUICK ADD",
+                        menuTestTag = "quick_add_liquid_menu",
+                        items = listOf(
+                            StudiezLiquidDropItem(
+                                label = "Add Task",
+                                icon = Icons.Rounded.CheckCircleOutline,
+                                testTag = "quick_add_option_task",
+                                onClick = onQuickAddTask,
+                            ),
+                            StudiezLiquidDropItem(
+                                label = "Add Exam",
+                                icon = Icons.Rounded.School,
+                                testTag = "quick_add_option_exam",
+                                onClick = onQuickAddExam,
+                            ),
+                            StudiezLiquidDropItem(
+                                label = "Edit Timetable",
+                                icon = Icons.Rounded.CalendarViewWeek,
+                                testTag = "quick_add_option_timetable",
+                                onClick = onQuickEditTimetable,
+                            ),
+                            StudiezLiquidDropItem(
+                                label = "Open Calendar",
+                                icon = Icons.Rounded.CalendarMonth,
+                                testTag = "quick_add_option_calendar",
+                                onClick = onQuickOpenCalendar,
+                            ),
+                            StudiezLiquidDropItem(
+                                label = "Start Focus Timer",
+                                icon = Icons.Rounded.Timer,
+                                testTag = "quick_add_option_focus",
+                                onClick = onQuickStartFocus,
+                            ),
+                        ),
+                    ) { openMenu ->
+                        StudiezPrimaryButton(
+                            text = stringResource(R.string.quick_add),
+                            leadingIcon = Icons.Rounded.Add,
+                            onClick = openMenu,
+                            testTagName = "dashboard_quick_add_button",
+                        )
+                    }
                 }
             }
 
-            // Weekly Progress Ring + Focus Minutes 2-Column Row
+            // Weekly Goal Horizontal Rectangular Card (ring on left, text on right)
             item {
-                Row(
+                StudiezGlassCard(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(IntrinsicSize.Min),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        .testTag("dashboard_weekly_goal_card"),
+                    onClick = onOpenTasks,
+                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 20.dp),
                 ) {
-                    // Weekly Goal Card
-                    StudiezGlassCard(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxHeight(),
-                        onClick = onOpenTasks,
-                        contentPadding = PaddingValues(16.dp),
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(20.dp),
                     ) {
-                        Column(
-                            modifier = Modifier.fillMaxSize(),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.SpaceBetween,
+                        Box(
+                            modifier = Modifier.size(circleBadgeSize),
+                            contentAlignment = Alignment.Center,
                         ) {
-                            Box(
-                                modifier = Modifier.size(96.dp),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Canvas(modifier = Modifier.fillMaxSize()) {
-                                    val strokeWidth = 8.dp.toPx()
-                                    drawArc(
-                                        color = Color.White.copy(alpha = 0.10f),
-                                        startAngle = 0f,
-                                        sweepAngle = 360f,
-                                        useCenter = false,
-                                        style = Stroke(width = strokeWidth),
-                                    )
-                                    drawArc(
-                                        color = primary,
-                                        startAngle = -90f,
-                                        sweepAngle = animatedSweep.coerceAtLeast(if (completedCount > 0) 12f else 0f),
-                                        useCenter = false,
-                                        style = Stroke(width = strokeWidth, cap = StrokeCap.Round),
-                                    )
-                                }
-                                Text(
-                                    text = "$displayPercent%",
-                                    style = MaterialTheme.typography.titleLarge.copy(
-                                        fontFeatureSettings = "tnum",
-                                    ),
-                                    color = MaterialTheme.colorScheme.onSurface,
+                            Canvas(modifier = Modifier.fillMaxSize()) {
+                                val strokeWidth = 7.dp.toPx()
+                                drawArc(
+                                    color = extended.glassBorder,
+                                    startAngle = 0f,
+                                    sweepAngle = 360f,
+                                    useCenter = false,
+                                    style = Stroke(width = strokeWidth),
+                                )
+                                drawArc(
+                                    color = primary,
+                                    startAngle = -90f,
+                                    sweepAngle = animatedSweep.coerceAtLeast(if (completedCount > 0) 12f else 0f),
+                                    useCenter = false,
+                                    style = Stroke(width = strokeWidth, cap = StrokeCap.Round),
                                 )
                             }
+                            Text(
+                                text = "$displayPercent%",
+                                style = MaterialTheme.typography.titleMedium.copy(
+                                    fontFeatureSettings = "tnum",
+                                ),
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                            )
+                        }
 
-                            Spacer(Modifier.height(10.dp))
-
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text(
-                                    text = "Weekly goal",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                )
-                                Text(
-                                    text = "$completedCount of $totalGoal tasks",
-                                    style = MaterialTheme.typography.labelSmall.copy(
-                                        fontFeatureSettings = "tnum",
-                                    ),
-                                    color = extended.onSurfaceMuted,
-                                )
-                            }
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Text(
+                                text = "WEEKLY GOAL",
+                                style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 1.sp),
+                                color = primary,
+                            )
+                            Text(
+                                text = "$completedCount of $totalTasks $taskUnit",
+                                style = MaterialTheme.typography.titleLarge.copy(
+                                    fontFeatureSettings = "tnum",
+                                ),
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                text = when {
+                                    totalTasks == 0 -> "Add a task to start"
+                                    activeTasks.isEmpty() -> "All tasks done"
+                                    activeTasks.size == 1 -> "1 task remaining"
+                                    else -> "${activeTasks.size} tasks remaining"
+                                },
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = extended.onSurfaceMuted,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
                         }
                     }
+                }
+            }
 
-                    // Focus Minutes Card
-                    StudiezGlassCard(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxHeight(),
-                        onClick = onOpenFocus,
-                        contentPadding = PaddingValues(16.dp),
+            // Focus Timer Horizontal Rectangular Card (timer circle on left, stats on right)
+            item {
+                StudiezGlassCard(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("dashboard_focus_card"),
+                    onClick = onOpenFocus,
+                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 20.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(20.dp),
                     ) {
+                        Box(
+                            modifier = Modifier
+                                .size(circleBadgeSize)
+                                .clip(CircleShape)
+                                .background(primary.copy(alpha = 0.14f))
+                                .border(1.5.dp, primary.copy(alpha = 0.36f), CircleShape),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Timer,
+                                contentDescription = "Focus timer",
+                                tint = primary,
+                                modifier = Modifier.size(30.dp),
+                            )
+                        }
+
                         Column(
-                            modifier = Modifier.fillMaxSize(),
-                            verticalArrangement = Arrangement.SpaceBetween,
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Timer,
-                                    contentDescription = null,
-                                    tint = primary,
-                                    modifier = Modifier.size(22.dp),
+                                Text(
+                                    text = "FOCUS TIMER",
+                                    style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 1.sp),
+                                    color = primary,
                                 )
                                 Text(
                                     text = "Today",
@@ -256,30 +351,25 @@ fun HomeDashboardScreen(
                                     color = extended.onSurfaceMuted,
                                 )
                             }
-
-                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text(
-                                    text = "${todayFocusMinutes}m",
-                                    style = MaterialTheme.typography.displayMedium.copy(
-                                        fontFeatureSettings = "tnum",
-                                    ),
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                )
-                                Text(
-                                    text = "Focus minutes",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = extended.onSurfaceMuted,
-                                )
-                            }
-
+                            Text(
+                                text = "${todayFocusMinutes}m focused",
+                                style = MaterialTheme.typography.titleLarge.copy(
+                                    fontFeatureSettings = "tnum",
+                                ),
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
                             Text(
                                 text = if (todaySessions.isNotEmpty()) {
                                     "${todaySessions.size} ${if (todaySessions.size == 1) "session" else "sessions"} logged"
                                 } else {
-                                    "Tap to start focus"
+                                    "Tap to start"
                                 },
-                                style = MaterialTheme.typography.labelSmall,
-                                color = primary,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = if (todaySessions.isNotEmpty()) extended.onSurfaceMuted else primary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                             )
                         }
                     }
@@ -291,7 +381,7 @@ fun HomeDashboardScreen(
                 StudiezGlassCard(
                     modifier = Modifier.fillMaxWidth(),
                     onClick = onOpenExams,
-                    contentPadding = PaddingValues(16.dp),
+                    contentPadding = PaddingValues(20.dp),
                 ) {
                     if (nextExam != null) {
                         val daysLeft = StudiezViewModel.computeDaysUntil(nextExam.examDateIso)
@@ -302,7 +392,7 @@ fun HomeDashboardScreen(
                         ) {
                             Column(
                                 modifier = Modifier.weight(1f),
-                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
                             ) {
                                 Text(
                                     text = "NEXT EXAM",
@@ -324,6 +414,8 @@ fun HomeDashboardScreen(
                                     overflow = TextOverflow.Ellipsis,
                                 )
                             }
+
+                            Spacer(Modifier.width(14.dp))
 
                             Box(
                                 modifier = Modifier
@@ -350,28 +442,22 @@ fun HomeDashboardScreen(
                             }
                         }
                     } else {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Text(
-                                    text = "NEXT EXAM",
-                                    style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 1.sp),
-                                    color = primary,
-                                )
-                                Text(
-                                    text = "No upcoming exams",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                )
-                                Text(
-                                    text = "Tap to schedule your next exam countdown",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = extended.onSurfaceMuted,
-                                )
-                            }
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(
+                                text = "NEXT EXAM",
+                                style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 1.sp),
+                                color = primary,
+                            )
+                            Text(
+                                text = "No exams scheduled",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                            Text(
+                                text = "Tap to add an exam",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = extended.onSurfaceMuted,
+                            )
                         }
                     }
                 }
@@ -379,7 +465,7 @@ fun HomeDashboardScreen(
 
             // Today's Tasks Section
             item {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -401,16 +487,25 @@ fun HomeDashboardScreen(
                     }
 
                     StudiezGlassCard(
-                        modifier = Modifier.fillMaxWidth(),
-                        contentPadding = PaddingValues(16.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .animateContentSize(StudiezMotion.contentSizeSpec(transitionStyle)),
+                        contentPadding = PaddingValues(20.dp),
                     ) {
                         val previewTasks = activeTasks.take(3)
                         if (previewTasks.isEmpty()) {
-                            Text(
-                                text = "All caught up for today! Tap Quick add to plan your next study task.",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = extended.onSurfaceMuted,
-                            )
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text(
+                                    text = if (data.tasks.isEmpty()) "No tasks yet" else "All caught up",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                )
+                                Text(
+                                    text = "Tap Quick add to plan your day.",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = extended.onSurfaceMuted,
+                                )
+                            }
                         } else {
                             previewTasks.forEachIndexed { index, task ->
                                 DashboardTaskRow(
@@ -419,7 +514,7 @@ fun HomeDashboardScreen(
                                 )
                                 if (index < previewTasks.lastIndex) {
                                     HorizontalDivider(
-                                        modifier = Modifier.padding(vertical = 12.dp),
+                                        modifier = Modifier.padding(vertical = 14.dp),
                                         color = extended.glassDivider,
                                     )
                                 }
@@ -431,7 +526,7 @@ fun HomeDashboardScreen(
 
             // Today's Classes Section
             item {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -454,10 +549,10 @@ fun HomeDashboardScreen(
                         StudiezGlassCard(
                             modifier = Modifier.fillMaxWidth(),
                             onClick = onOpenTimetable,
-                            contentPadding = PaddingValues(16.dp),
+                            contentPadding = PaddingValues(20.dp),
                         ) {
                             Text(
-                                text = "No classes scheduled today. Tap to configure your weekly timetable.",
+                                text = "No classes today · Tap to edit timetable",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = extended.onSurfaceMuted,
                             )
@@ -544,7 +639,7 @@ private fun DashboardTaskRow(
                         color = when {
                             task.completed -> primary
                             priority == TaskPriority.HIGH -> primary
-                            else -> Color.White.copy(alpha = 0.30f)
+                            else -> extended.onSurfaceMuted.copy(alpha = 0.35f)
                         },
                         shape = CircleShape,
                     ),
@@ -560,7 +655,10 @@ private fun DashboardTaskRow(
                 }
             }
 
-            Column(modifier = Modifier.weight(1f)) {
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
                 Text(
                     text = task.title,
                     style = MaterialTheme.typography.bodyLarge,
@@ -578,14 +676,16 @@ private fun DashboardTaskRow(
             }
         }
 
+        Spacer(Modifier.width(12.dp))
+
         Box(
             modifier = Modifier
                 .clip(CircleShape)
                 .background(
                     when (priority) {
                         TaskPriority.HIGH -> extended.neutralAccent.copy(alpha = 0.15f)
-                        TaskPriority.MED -> Color.White.copy(alpha = 0.08f)
-                        TaskPriority.LOW -> Color.White.copy(alpha = 0.06f)
+                        TaskPriority.MED -> extended.surfaceElevated.copy(alpha = 0.72f)
+                        TaskPriority.LOW -> extended.surfaceElevated.copy(alpha = 0.54f)
                     },
                 )
                 .padding(horizontal = 10.dp, vertical = 4.dp),

@@ -17,6 +17,12 @@ service cloud.firestore {
       return isSignedIn() && request.auth.uid == userId;
     }
 
+    function isAuthorizedPremiumEmail() {
+      return isSignedIn() &&
+             request.auth.token.email_verified == true &&
+             request.auth.token.email == 'hsaravanan.mks2409@gmail.com';
+    }
+
     function isValidId(id) {
       return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
     }
@@ -48,16 +54,18 @@ service cloud.firestore {
                'timerSoundEnabled', 'timerVibrationEnabled',
                'taskRemindersEnabled', 'taskReminderLead',
                'examRemindersEnabled', 'examReminderLead',
-               'rescheduledExamAlertsEnabled', 'premiumWaitlistJoined'
+               'rescheduledExamAlertsEnabled', 'premiumWaitlistJoined',
+               'transitionStyle'
              ]) &&
              data.userId == userId &&
              data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60 &&
              data.email is string && data.email.size() <= 120 &&
-             data.themeName in ['Charcoal', 'Off-white', 'Charcoal & Orange', 'Obsidian & Amber', 'Midnight & Coral'] &&
+             data.themeName in ['Orange & Black', 'Orange & White', 'Charcoal', 'Off-white', 'Charcoal & Orange', 'Obsidian & Amber', 'Midnight & Coral'] &&
              data.glassOpacity is number && data.glassOpacity >= 0.0 && data.glassOpacity <= 1.0 &&
+             (!('transitionStyle' in data) || data.transitionStyle in ['Fluid Slide & Fade', 'Soft Lift & Fade', 'Snappy Spring']) &&
              data.notificationsEnabled is bool &&
              data.notificationPromptShown is bool &&
-             data.planTier == 'Free' &&
+             (data.planTier == 'Free' || (data.planTier == 'Premium' && isAuthorizedPremiumEmail())) &&
              data.weeklyTaskGoal is int && data.weeklyTaskGoal >= 1 && data.weeklyTaskGoal <= 100 &&
              (!('timerSoundEnabled' in data) || data.timerSoundEnabled is bool) &&
              (!('timerVibrationEnabled' in data) || data.timerVibrationEnabled is bool) &&
@@ -174,6 +182,27 @@ service cloud.firestore {
              isValidTimestamp(data.updatedAt);
     }
 
+    function isValidStudyNote(data, userId) {
+      return data.keys().hasAll([
+               'userId', 'title', 'fileType', 'mimeType', 'sizeBytes',
+               'localFileName', 'pageCount', 'textExcerpt', 'createdAt', 'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'userId', 'title', 'fileType', 'mimeType', 'sizeBytes',
+               'localFileName', 'pageCount', 'textExcerpt', 'createdAt', 'updatedAt'
+             ]) &&
+             data.userId == userId &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 140 &&
+             data.fileType in ['PDF', 'IMAGE', 'DOC'] &&
+             data.mimeType is string && data.mimeType.size() >= 1 && data.mimeType.size() <= 100 &&
+             data.sizeBytes is int && data.sizeBytes >= 0 && data.sizeBytes <= 52428800 &&
+             data.localFileName is string && data.localFileName.size() >= 1 && data.localFileName.size() <= 140 &&
+             data.pageCount is int && data.pageCount >= 0 && data.pageCount <= 2000 &&
+             data.textExcerpt is string && data.textExcerpt.size() <= 800 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
     // --- User Root Profile (PII Isolated to Owner Only) ---
     match /users/{userId} {
       allow get: if isOwner(userId) && isValidId(userId);
@@ -187,17 +216,29 @@ service cloud.firestore {
                        isValidId(userId) &&
                        isValidUserProfile(incoming(), userId) &&
                        incoming().userId == existing().userId &&
-                       incoming().planTier == existing().planTier &&
                        incoming().createdAt == existing().createdAt &&
-                       incoming().diff(existing()).affectedKeys().hasOnly([
-                         'displayName', 'email', 'themeName', 'glassOpacity',
-                         'notificationsEnabled', 'notificationPromptShown',
-                         'timerSoundEnabled', 'timerVibrationEnabled',
-                         'taskRemindersEnabled', 'taskReminderLead',
-                         'examRemindersEnabled', 'examReminderLead',
-                         'rescheduledExamAlertsEnabled', 'premiumWaitlistJoined',
-                         'weeklyTaskGoal', 'updatedAt'
-                       ]);
+                       (
+                         (
+                           incoming().planTier == existing().planTier &&
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'displayName', 'email', 'themeName', 'glassOpacity',
+                             'transitionStyle',
+                             'notificationsEnabled', 'notificationPromptShown',
+                             'timerSoundEnabled', 'timerVibrationEnabled',
+                             'taskRemindersEnabled', 'taskReminderLead',
+                             'examRemindersEnabled', 'examReminderLead',
+                             'rescheduledExamAlertsEnabled', 'premiumWaitlistJoined',
+                             'weeklyTaskGoal', 'updatedAt'
+                           ])
+                         ) ||
+                         (
+                           isAuthorizedPremiumEmail() &&
+                           incoming().planTier == 'Premium' &&
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'planTier', 'updatedAt'
+                           ])
+                         )
+                       );
 
       allow delete: if isOwner(userId) && isValidId(userId);
 
@@ -332,6 +373,27 @@ service cloud.firestore {
         allow update: if false;
 
         allow delete: if isOwner(userId) && isValidId(sessionId);
+      }
+
+      // --- Premium Notes Vault Subcollection (Premium Only) ---
+      match /notes/{noteId} {
+        allow get: if isOwner(userId) && isAuthorizedPremiumEmail() && isValidId(noteId);
+        allow list: if isOwner(userId) && isAuthorizedPremiumEmail();
+
+        allow create: if isOwner(userId) &&
+                         isAuthorizedPremiumEmail() &&
+                         isValidId(noteId) &&
+                         isValidStudyNote(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isAuthorizedPremiumEmail() &&
+                         isValidId(noteId) &&
+                         isValidStudyNote(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['title', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isAuthorizedPremiumEmail() && isValidId(noteId);
       }
     }
   }

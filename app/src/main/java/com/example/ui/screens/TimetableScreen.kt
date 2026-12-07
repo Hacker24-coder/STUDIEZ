@@ -22,12 +22,21 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.CheckCircleOutline
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.School
+import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -40,7 +49,11 @@ import com.example.R
 import com.example.data.TimetableDay
 import com.example.data.TimetableEntry
 import com.example.data.TimetablePeriod
+import com.example.ui.components.StudiezCircularIconButton
 import com.example.ui.components.StudiezGlassCard
+import com.example.ui.components.StudiezLiquidDropAnchor
+import com.example.ui.components.StudiezLiquidDropItem
+import com.example.ui.theme.LocalFontScale
 import com.example.ui.theme.LocalStudiezColors
 import com.example.ui.theme.StudiezMonoStyles
 import java.util.Calendar
@@ -51,6 +64,10 @@ fun TimetableScreen(
     periods: List<TimetablePeriod>,
     entries: List<TimetableEntry>,
     onEditTableClick: () -> Unit,
+    onAddTaskClick: () -> Unit,
+    onAddExamClick: () -> Unit,
+    onOpenCalendarClick: () -> Unit,
+    onOpenFocusClick: () -> Unit,
     onCellClick: (day: TimetableDay, period: TimetablePeriod, entry: TimetableEntry?) -> Unit,
 ) {
     val extended = LocalStudiezColors.current
@@ -67,10 +84,11 @@ fun TimetableScreen(
         else -> 0
     }
 
-    val dayColWidth = 68.dp
-    val periodColWidth = 132.dp
-    val rowHeight = 76.dp
-    val headerHeight = 56.dp
+    val fontScale = LocalFontScale.current.coerceAtLeast(1f)
+    val dayColWidth = (72f * fontScale).dp
+    val periodColWidth = (140f * fontScale).dp
+    val rowHeight = (82f * fontScale).dp
+    val headerHeight = (60f * fontScale).dp
 
     Box(
         modifier = Modifier.fillMaxSize(),
@@ -82,16 +100,19 @@ fun TimetableScreen(
                 .widthIn(max = 840.dp)
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp)
-                .padding(top = 16.dp, bottom = 112.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+                .padding(top = 20.dp, bottom = 132.dp),
+            verticalArrangement = Arrangement.spacedBy(22.dp),
         ) {
-            // Header row + Edit Table button
+            // Header row + Edit Table + Liquid-Drop Quick Add button
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(3.dp),
+                ) {
                     Text(
                         text = "Weekly grid",
                         style = MaterialTheme.typography.headlineMedium,
@@ -104,28 +125,81 @@ fun TimetableScreen(
                     )
                 }
 
+                Spacer(Modifier.width(12.dp))
+
                 Row(
-                    modifier = Modifier
-                        .testTag("timetable_edit_table_button")
-                        .clip(CircleShape)
-                        .background(extended.surfaceCard.copy(alpha = 0.80f))
-                        .border(1.dp, extended.glassBorder, CircleShape)
-                        .clickable(onClick = onEditTableClick)
-                        .padding(horizontal = 16.dp, vertical = 9.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Edit,
-                        contentDescription = null,
-                        tint = primary,
-                        modifier = Modifier.size(16.dp),
-                    )
-                    Text(
-                        text = stringResource(R.string.edit_table),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
+                    Row(
+                        modifier = Modifier
+                            .testTag("timetable_edit_table_button")
+                            .clip(CircleShape)
+                            .background(extended.surfaceCard.copy(alpha = 0.80f))
+                            .border(1.dp, extended.glassBorder, CircleShape)
+                            .clickable(onClick = onEditTableClick)
+                            .padding(horizontal = 14.dp, vertical = 9.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Edit,
+                            contentDescription = null,
+                            tint = primary,
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Text(
+                            text = stringResource(R.string.edit_table),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                    }
+
+                    StudiezLiquidDropAnchor(
+                        preferredAlignment = Alignment.TopEnd,
+                        verticalGap = 10.dp,
+                        headerLabel = "TIMETABLE · QUICK ADD",
+                        menuTestTag = "timetable_liquid_add_menu",
+                        items = listOf(
+                            StudiezLiquidDropItem(
+                                label = "Edit Timetable",
+                                icon = Icons.Rounded.Edit,
+                                testTag = "timetable_menu_edit",
+                                onClick = onEditTableClick,
+                            ),
+                            StudiezLiquidDropItem(
+                                label = "Add Task",
+                                icon = Icons.Rounded.CheckCircleOutline,
+                                testTag = "timetable_menu_add_task",
+                                onClick = onAddTaskClick,
+                            ),
+                            StudiezLiquidDropItem(
+                                label = "Add Exam",
+                                icon = Icons.Rounded.School,
+                                testTag = "timetable_menu_add_exam",
+                                onClick = onAddExamClick,
+                            ),
+                            StudiezLiquidDropItem(
+                                label = "Open Calendar",
+                                icon = Icons.Rounded.CalendarMonth,
+                                testTag = "timetable_menu_open_calendar",
+                                onClick = onOpenCalendarClick,
+                            ),
+                            StudiezLiquidDropItem(
+                                label = "Start Focus Timer",
+                                icon = Icons.Rounded.Timer,
+                                testTag = "timetable_menu_start_focus",
+                                onClick = onOpenFocusClick,
+                            ),
+                        ),
+                    ) { openMenu ->
+                        StudiezCircularIconButton(
+                            icon = Icons.Rounded.Add,
+                            contentDescription = "Quick add",
+                            onClick = openMenu,
+                            testTagName = "timetable_quick_add_button",
+                        )
+                    }
                 }
             }
 
@@ -262,11 +336,11 @@ fun TimetableScreen(
                                                         .border(
                                                             1.dp,
                                                             if (highlighted) primary.copy(alpha = 0.35f)
-                                                            else Color.White.copy(alpha = 0.10f),
+                                                            else extended.glassBorder,
                                                             cellShape,
                                                         )
                                                         .padding(horizontal = 10.dp, vertical = 8.dp),
-                                                    verticalArrangement = Arrangement.Center,
+                                                    verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
                                                 ) {
                                                     Text(
                                                         text = entry!!.subject,

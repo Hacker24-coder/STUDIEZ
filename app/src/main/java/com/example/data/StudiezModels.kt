@@ -40,18 +40,43 @@ enum class StudiezThemePreset(
     val themesPageSubtitle: String,
     val isPremium: Boolean,
 ) {
-    CHARCOAL("Charcoal", "Dark mode", "Dark mode", false),
-    OFF_WHITE("Off-white", "Light mode", "Light mode · Free", false),
-    ORANGE_BLACK("Orange & Black", "Premium · dark", "OLED pure black contrast", true),
-    ORANGE_WHITE("Orange & White", "Premium · light", "Warm daylight paper mode", true);
+    ORANGE_BLACK("Orange & Black", "Dark mode · Free", "Dark mode · Free", false),
+    ORANGE_WHITE("Orange & White", "Light mode · Free", "Light mode · Free", false),
+    CHARCOAL("Charcoal", "Pure black & white dark mode", "Pure black & white dark mode", true),
+    OFF_WHITE("Off-white", "Pure white & black light mode", "Pure white & black light mode", true);
+
+    val isLight: Boolean
+        get() = this == ORANGE_WHITE || this == OFF_WHITE
 
     companion object {
         fun fromLabel(raw: String): StudiezThemePreset = when {
-            raw.equals("Off-white", ignoreCase = true) -> OFF_WHITE
             raw.equals("Orange & Black", ignoreCase = true) -> ORANGE_BLACK
             raw.equals("Orange & White", ignoreCase = true) -> ORANGE_WHITE
-            else -> CHARCOAL
+            raw.equals("Charcoal", ignoreCase = true) -> CHARCOAL
+            raw.equals("Off-white", ignoreCase = true) -> OFF_WHITE
+            else -> ORANGE_BLACK
         }
+
+        fun resolveForTier(raw: String, isPremium: Boolean): StudiezThemePreset {
+            val parsed = fromLabel(raw)
+            if (isPremium || !parsed.isPremium) return parsed
+            return if (parsed.isLight) ORANGE_WHITE else ORANGE_BLACK
+        }
+    }
+}
+
+enum class StudiezTransitionStyle(
+    val label: String,
+    val subtitle: String,
+) {
+    FLUID_SLIDE_FADE("Fluid Slide & Fade", "Crisp glide & fade across screens"),
+    SOFT_LIFT_FADE("Soft Lift & Fade", "Gentle vertical lift and soft cross-fade"),
+    SNAPPY_SPRING("Snappy Spring", "Energetic spring physics on tabs & views");
+
+    companion object {
+        fun fromLabel(raw: String): StudiezTransitionStyle =
+            entries.firstOrNull { it.label.equals(raw, ignoreCase = true) || it.name.equals(raw, ignoreCase = true) }
+                ?: FLUID_SLIDE_FADE
     }
 }
 
@@ -76,8 +101,9 @@ data class UserProfile(
     val userId: String = "",
     val displayName: String = "Student",
     val email: String = "",
-    val themeName: String = StudiezThemePreset.CHARCOAL.label,
+    val themeName: String = StudiezThemePreset.ORANGE_BLACK.label,
     val glassOpacity: Double = 0.75,
+    val transitionStyle: String = StudiezTransitionStyle.FLUID_SLIDE_FADE.label,
     val notificationsEnabled: Boolean = true,
     val notificationPromptShown: Boolean = false,
     val timerSoundEnabled: Boolean = true,
@@ -178,3 +204,32 @@ data class FocusSession(
     @ServerTimestamp val createdAt: Timestamp? = null,
     @ServerTimestamp val updatedAt: Timestamp? = null,
 )
+
+enum class NoteFileType(val displayLabel: String, val badgeLabel: String) {
+    PDF("PDF", "PDF"),
+    IMAGE("Image", "IMG"),
+    DOC("Document", "DOC");
+
+    companion object {
+        fun fromRaw(raw: String): NoteFileType =
+            entries.firstOrNull { it.name.equals(raw, ignoreCase = true) } ?: DOC
+    }
+}
+
+@Keep
+@IgnoreExtraProperties
+data class StudyNote(
+    @DocumentId val id: String = "",
+    val userId: String = "",
+    val title: String = "",
+    val fileType: String = NoteFileType.DOC.name,
+    val mimeType: String = "application/octet-stream",
+    val sizeBytes: Long = 0L,
+    val localFileName: String = "",
+    val pageCount: Long = 0L,
+    val textExcerpt: String = "",
+    @ServerTimestamp val createdAt: Timestamp? = null,
+    @ServerTimestamp val updatedAt: Timestamp? = null,
+) {
+    val fileTypeEnum: NoteFileType get() = NoteFileType.fromRaw(fileType)
+}

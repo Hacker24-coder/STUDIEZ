@@ -3,6 +3,8 @@ package com.example.ui.screens
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,7 +26,6 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -37,7 +38,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.testTag
@@ -45,6 +45,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.data.FocusSession
 import com.example.data.StudiezRepository
@@ -52,6 +53,7 @@ import com.example.ui.components.StudiezGlassCard
 import com.example.ui.components.StudiezPrimaryButton
 import com.example.ui.components.StudiezSecondaryButton
 import com.example.ui.components.StudiezTopBar
+import com.example.ui.theme.LocalFontScale
 import com.example.ui.theme.LocalGlassOpacity
 import com.example.ui.theme.LocalStudiezColors
 import com.example.ui.theme.StudiezMonoStyles
@@ -62,9 +64,11 @@ fun FocusTimerScreen(
     focusState: FocusTimerState,
     focusSessions: List<FocusSession>,
     bottomContentPadding: Dp,
+    aiLocked: Boolean,
     onOpenDrawer: () -> Unit,
     onOpenPremiumSheet: () -> Unit,
     onAdjustMinutes: (Int) -> Unit,
+    onSetMinutes: (Int) -> Unit,
     onStart: () -> Unit,
     onPause: () -> Unit,
     onReset: () -> Unit,
@@ -72,9 +76,10 @@ fun FocusTimerScreen(
 ) {
     val extended = LocalStudiezColors.current
     val glassAlpha = LocalGlassOpacity.current
+    val fontScale = LocalFontScale.current
+    val dialSize = (256f * fontScale.coerceIn(0.95f, 1.18f)).dp
     val primary = MaterialTheme.colorScheme.primary
-    val breakColor = Color(0xFF34D399)
-    val activeArcColor = if (focusState.isBreakPhase) breakColor else primary
+    val activeArcColor = if (focusState.isBreakPhase) extended.neutralAccent else primary
 
     val todayIso = StudiezRepository.todayIsoDate()
     val todayMinutes = focusSessions
@@ -83,11 +88,15 @@ fun FocusTimerScreen(
     val elapsedSeconds = (focusState.totalPhaseSeconds - focusState.remainingSeconds).coerceAtLeast(0)
     val canLogEarly = !focusState.isBreakPhase && elapsedSeconds >= 60
 
+    val canDecrease = !focusState.isRunning && focusState.targetMinutes > FocusTimerState.MIN_FOCUS_MINUTES
+    val canIncrease = !focusState.isRunning && focusState.targetMinutes < FocusTimerState.MAX_FOCUS_MINUTES
+
     Column(modifier = Modifier.fillMaxSize()) {
         StudiezTopBar(
             title = stringResource(R.string.nav_focus_timer),
             onMenuClick = onOpenDrawer,
             onAiClick = onOpenPremiumSheet,
+            aiLocked = aiLocked,
         )
 
         Box(
@@ -102,12 +111,12 @@ fun FocusTimerScreen(
                     .padding(horizontal = 20.dp)
                     .padding(top = 28.dp, bottom = bottomContentPadding + 28.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(24.dp),
+                verticalArrangement = Arrangement.spacedBy(22.dp),
             ) {
-                // Large Circular Glass Timer Dial matching 12___Focus_Timer.html
+                // Circular Monochrome Glass Timer Dial
                 Box(
                     modifier = Modifier
-                        .size(256.dp)
+                        .size(dialSize)
                         .clip(CircleShape)
                         .background(extended.surfaceCard.copy(alpha = glassAlpha))
                         .border(1.dp, extended.glassBorder, CircleShape),
@@ -125,7 +134,7 @@ fun FocusTimerScreen(
 
                         // Track ring
                         drawArc(
-                            color = Color.White.copy(alpha = 0.08f),
+                            color = extended.glassBorder,
                             startAngle = 0f,
                             sweepAngle = 360f,
                             useCenter = false,
@@ -134,7 +143,7 @@ fun FocusTimerScreen(
                             style = Stroke(width = strokePx, cap = StrokeCap.Round),
                         )
 
-                        // Active orange (or break emerald) progress arc
+                        // Active monochrome progress arc
                         drawArc(
                             color = activeArcColor,
                             startAngle = -90f,
@@ -148,12 +157,21 @@ fun FocusTimerScreen(
 
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         Text(
                             text = focusState.formattedTime,
-                            style = StudiezMonoStyles.DisplayTimer,
+                            style = if (focusState.showsHours) {
+                                StudiezMonoStyles.DisplayTimer.copy(
+                                    fontSize = 34.sp,
+                                    lineHeight = 40.sp,
+                                    letterSpacing = (-1).sp,
+                                )
+                            } else {
+                                StudiezMonoStyles.DisplayTimer
+                            },
                             color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
                             modifier = Modifier.testTag("focus_timer_readout"),
                         )
                         Box(
@@ -176,46 +194,134 @@ fun FocusTimerScreen(
                     }
                 }
 
-                // Manual minutes adjustment pill
-                Row(
-                    modifier = Modifier
-                        .clip(CircleShape)
-                        .background(extended.surfaceCard.copy(alpha = glassAlpha))
-                        .border(1.dp, extended.glassBorder, CircleShape)
-                        .padding(horizontal = 8.dp, vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                // Precision duration controls: 1 min to 24 hr
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    IconButton(
-                        onClick = { onAdjustMinutes(-5) },
-                        enabled = !focusState.isRunning,
-                        modifier = Modifier.testTag("focus_decrease_minutes"),
+                    Row(
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(extended.surfaceCard.copy(alpha = glassAlpha))
+                            .border(1.dp, extended.glassBorder, CircleShape)
+                            .padding(horizontal = 8.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Remove,
-                            contentDescription = "Decrease 5 minutes",
-                            tint = if (focusState.isRunning) extended.onSurfaceMuted.copy(alpha = 0.4f) else MaterialTheme.colorScheme.onSurface,
+                        IconButton(
+                            onClick = { onAdjustMinutes(-1) },
+                            enabled = canDecrease,
+                            modifier = Modifier.testTag("focus_decrease_minutes"),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Remove,
+                                contentDescription = "Decrease 1 minute",
+                                tint = if (!canDecrease) extended.onSurfaceMuted.copy(alpha = 0.35f) else MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
+
+                        Text(
+                            text = focusState.formattedDurationLabel,
+                            style = StudiezMonoStyles.Medium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier
+                                .widthIn(min = (86f * fontScale.coerceAtLeast(1f)).dp)
+                                .testTag("focus_duration_label"),
+                            textAlign = TextAlign.Center,
+                            maxLines = 1,
                         )
+
+                        IconButton(
+                            onClick = { onAdjustMinutes(1) },
+                            enabled = canIncrease,
+                            modifier = Modifier.testTag("focus_increase_minutes"),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Add,
+                                contentDescription = "Increase 1 minute",
+                                tint = if (!canIncrease) extended.onSurfaceMuted.copy(alpha = 0.35f) else MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
                     }
 
-                    Text(
-                        text = "${focusState.targetMinutes} min",
-                        style = StudiezMonoStyles.Medium,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.width(68.dp),
-                        textAlign = TextAlign.Center,
-                    )
-
-                    IconButton(
-                        onClick = { onAdjustMinutes(5) },
-                        enabled = !focusState.isRunning,
-                        modifier = Modifier.testTag("focus_increase_minutes"),
+                    // Fine & hour steppers (-1h, -5m, +5m, +1h)
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Add,
-                            contentDescription = "Increase 5 minutes",
-                            tint = if (focusState.isRunning) extended.onSurfaceMuted.copy(alpha = 0.4f) else MaterialTheme.colorScheme.onSurface,
-                        )
+                        listOf(
+                            -60 to "-1h",
+                            -5 to "-5m",
+                            5 to "+5m",
+                            60 to "+1h",
+                        ).forEach { (delta, label) ->
+                            val enabled = if (delta < 0) canDecrease else canIncrease
+                            Box(
+                                modifier = Modifier
+                                    .testTag("focus_step_${label.replace("+", "plus_").replace("-", "minus_")}")
+                                    .clip(CircleShape)
+                                    .background(extended.surfaceCard.copy(alpha = if (enabled) glassAlpha else 0.4f))
+                                    .border(1.dp, extended.glassBorder, CircleShape)
+                                    .clickable(enabled = enabled) { onAdjustMinutes(delta) }
+                                    .padding(horizontal = 14.dp, vertical = 7.dp),
+                            ) {
+                                Text(
+                                    text = label,
+                                    style = StudiezMonoStyles.LabelMedium,
+                                    color = if (enabled) MaterialTheme.colorScheme.onSurface else extended.onSurfaceMuted.copy(alpha = 0.4f),
+                                )
+                            }
+                        }
+                    }
+
+                    // Quick duration presets spanning 1 min to 24 hr
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        listOf(
+                            1 to "1m",
+                            5 to "5m",
+                            15 to "15m",
+                            25 to "25m",
+                            45 to "45m",
+                            60 to "1h",
+                            120 to "2h",
+                            240 to "4h",
+                            480 to "8h",
+                            720 to "12h",
+                            1440 to "24h",
+                        ).forEach { (mins, label) ->
+                            val isSelected = focusState.targetMinutes == mins && !focusState.isBreakPhase
+                            Box(
+                                modifier = Modifier
+                                    .testTag("focus_preset_$label")
+                                    .clip(CircleShape)
+                                    .background(
+                                        if (isSelected) primary else extended.surfaceCard.copy(alpha = glassAlpha),
+                                    )
+                                    .border(
+                                        1.dp,
+                                        if (isSelected) primary else extended.glassBorder,
+                                        CircleShape,
+                                    )
+                                    .clickable(enabled = !focusState.isRunning) { onSetMinutes(mins) }
+                                    .padding(horizontal = 13.dp, vertical = 7.dp),
+                            ) {
+                                Text(
+                                    text = label,
+                                    style = StudiezMonoStyles.LabelMedium,
+                                    color = when {
+                                        isSelected -> MaterialTheme.colorScheme.onPrimary
+                                        focusState.isRunning -> extended.onSurfaceMuted.copy(alpha = 0.4f)
+                                        else -> extended.onSurfaceMuted
+                                    },
+                                )
+                            }
+                        }
                     }
                 }
 
@@ -270,14 +376,17 @@ fun FocusTimerScreen(
                 // Logged focus history card
                 StudiezGlassCard(
                     modifier = Modifier.fillMaxWidth(),
-                    contentPadding = PaddingValues(18.dp),
+                    contentPadding = PaddingValues(20.dp),
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Column {
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(3.dp),
+                        ) {
                             Text(
                                 text = "Today's focus",
                                 style = MaterialTheme.typography.titleMedium,
@@ -289,6 +398,7 @@ fun FocusTimerScreen(
                                 color = extended.onSurfaceMuted,
                             )
                         }
+                        Spacer(Modifier.width(12.dp))
                         Text(
                             text = "${todayMinutes}m",
                             style = StudiezMonoStyles.Large,
@@ -301,7 +411,7 @@ fun FocusTimerScreen(
                         HorizontalDivider(color = extended.glassDivider)
                         Spacer(Modifier.height(10.dp))
 
-                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             focusSessions.take(4).forEach { session ->
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
@@ -309,6 +419,7 @@ fun FocusTimerScreen(
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
                                     Row(
+                                        modifier = Modifier.weight(1f),
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                                     ) {
@@ -318,7 +429,10 @@ fun FocusTimerScreen(
                                             tint = primary,
                                             modifier = Modifier.size(16.dp),
                                         )
-                                        Column {
+                                        Column(
+                                            modifier = Modifier.weight(1f),
+                                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                                        ) {
                                             Text(
                                                 text = session.label.ifBlank { "Focus Session" },
                                                 style = MaterialTheme.typography.bodyMedium,
@@ -331,6 +445,7 @@ fun FocusTimerScreen(
                                             )
                                         }
                                     }
+                                    Spacer(Modifier.width(12.dp))
                                     Text(
                                         text = "${session.durationMinutes} min",
                                         style = StudiezMonoStyles.LabelMedium,

@@ -24,7 +24,12 @@
         },
         "glassOpacity": {
           "type": "number",
-          "description": "Liquid glass surface opacity between 0.0 (clear/flat) and 1.0 (frosted)."
+          "description": "Liquid glass surface opacity between 0.0 (clear) and 1.0 (frosted)."
+        },
+        "transitionStyle": {
+          "type": "string",
+          "enum": ["Fluid Slide & Fade", "Soft Lift & Fade", "Snappy Spring"],
+          "description": "Selected screen and motion transition style."
         },
         "notificationsEnabled": {
           "type": "boolean",

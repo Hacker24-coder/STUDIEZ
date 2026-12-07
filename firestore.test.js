@@ -106,6 +106,7 @@ test("User profile: owner create, partial update, privilege escalation block, an
       email: "maya.chen@icloud.com",
       themeName: "Charcoal",
       glassOpacity: 0.75,
+      transitionStyle: "Fluid Slide & Fade",
       notificationsEnabled: true,
       notificationPromptShown: false,
       timerSoundEnabled: true,
@@ -136,12 +137,13 @@ test("User profile: owner create, partial update, privilege escalation block, an
     })
   );
 
-  // Valid partial update of preferences, Off-white theme, 0.0 glassOpacity, timer signals, reminders, and waitlist succeeds
+  // Valid partial update of preferences, Off-white theme, 0.0 glassOpacity, transitionStyle, timer signals, reminders, and waitlist succeeds
   await assertSucceeds(
     aliceDb.collection("users").doc(ALICE_UID).update({
       displayName: "Maya C.",
       themeName: "Off-white",
       glassOpacity: 0.0,
+      transitionStyle: "Snappy Spring",
       notificationsEnabled: false,
       timerSoundEnabled: false,
       timerVibrationEnabled: true,
@@ -152,6 +154,14 @@ test("User profile: owner create, partial update, privilege escalation block, an
       rescheduledExamAlertsEnabled: false,
       premiumWaitlistJoined: true,
       updatedAt: pastDate(1000),
+    })
+  );
+
+  // Invalid transitionStyle enum must fail
+  await assertFails(
+    aliceDb.collection("users").doc(ALICE_UID).update({
+      transitionStyle: "Explode3D",
+      updatedAt: pastDate(650),
     })
   );
 

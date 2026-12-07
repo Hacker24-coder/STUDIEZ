@@ -39,6 +39,11 @@ class StudiezRepository(
         return uid
     }
 
+    private fun isAuthorizedPremiumAccount(): Boolean {
+        val signedInEmail = auth.currentUser?.email?.trim().orEmpty()
+        return signedInEmail.equals(AUTHORIZED_PREMIUM_EMAIL, ignoreCase = true)
+    }
+
     private fun userDoc(userId: String) = db.collection("users").document(userId)
 
     private fun <T> observeSubcollection(
@@ -118,6 +123,10 @@ class StudiezRepository(
     fun observeFocusSessions(userId: String): Flow<List<FocusSession>> =
         observeSubcollection(userId, "focusSessions", FocusSession::class.java)
 
+    fun observeNotes(userId: String): Flow<List<StudyNote>> =
+        observeSubcollection(userId, "notes", StudyNote::class.java)
+            .map { list -> list.sortedByDescending { it.createdAt?.seconds ?: 0L } }
+
     suspend fun ensureUserProfileAndStarterData(
         userId: String,
         displayName: String,
@@ -126,8 +135,20 @@ class StudiezRepository(
         val path = "users/$userId"
         return try {
             val uid = requireMatchingUserId(userId)
+            val isAuthorizedPremium = isAuthorizedPremiumAccount()
             val snapshot = userDoc(uid).get().await()
             if (snapshot.exists()) {
+                val existingTier = snapshot.getString("planTier").orEmpty()
+                if (isAuthorizedPremium && !existingTier.equals("Premium", ignoreCase = true)) {
+                    userDoc(uid)
+                        .update(
+                            mapOf(
+                                "planTier" to "Premium",
+                                "updatedAt" to FieldValue.serverTimestamp(),
+                            ),
+                        )
+                        .await()
+                }
                 return Result.success(Unit)
             }
 
@@ -142,8 +163,9 @@ class StudiezRepository(
                     "userId" to uid,
                     "displayName" to safeName,
                     "email" to safeEmail,
-                    "themeName" to StudiezThemePreset.CHARCOAL.label,
+                    "themeName" to StudiezThemePreset.ORANGE_BLACK.label,
                     "glassOpacity" to 0.75,
+                    "transitionStyle" to StudiezTransitionStyle.FLUID_SLIDE_FADE.label,
                     "notificationsEnabled" to true,
                     "notificationPromptShown" to false,
                     "timerSoundEnabled" to true,
@@ -154,68 +176,15 @@ class StudiezRepository(
                     "examReminderLead" to "3 days before",
                     "rescheduledExamAlertsEnabled" to true,
                     "premiumWaitlistJoined" to false,
-                    "planTier" to "Free",
+                    "planTier" to if (isAuthorizedPremium) "Premium" else "Free",
                     "weeklyTaskGoal" to 18L,
                     "createdAt" to nowTs,
                     "updatedAt" to nowTs,
                 ),
             )
 
-            // Seed realistic initial study plan aligned with the current week
-            val todayIso = todayIsoDate()
-            val plus2Iso = offsetIsoDate(2)
-            val minus1Iso = offsetIsoDate(-1)
-            val plus4Iso = offsetIsoDate(4)
-            val plus9Iso = offsetIsoDate(9)
-            val plus15Iso = offsetIsoDate(15)
-
-            val starterTasks = listOf(
-                Triple("task_1", "Linear Algebra Problem Set", "MATH 204") to Triple("Today · 18:00", todayIso, TaskPriority.HIGH to false),
-                Triple("task_2", "Review Lab Notes Ch. 5", "CHEM 102") to Triple("Today · 20:30", todayIso, TaskPriority.MED to false),
-                Triple("task_3", "Essay Outline: Cold War", "HIST 110") to Triple(shortDateLabel(2), plus2Iso, TaskPriority.LOW to false),
-                Triple("task_4", "Submit Biology Pre-Lab", "BIO 105") to Triple(shortDateLabel(-1), minus1Iso, TaskPriority.MED to true),
-            )
-            starterTasks.forEach { (idTitleSubj, duePrioDone) ->
-                val (id, title, subject) = idTitleSubj
-                val (dueLabel, dueIso, prioDone) = duePrioDone
-                batch.set(
-                    userDoc(uid).collection("tasks").document(id),
-                    mapOf(
-                        "userId" to uid,
-                        "title" to title,
-                        "subject" to subject,
-                        "dueDateLabel" to dueLabel,
-                        "dueDateIso" to dueIso,
-                        "priority" to prioDone.first.name,
-                        "completed" to prioDone.second,
-                        "createdAt" to nowTs,
-                        "updatedAt" to nowTs,
-                    ),
-                )
-            }
-
-            val starterExams = listOf(
-                listOf("exam_1", "CHEM 102", "Organic Chemistry", shortDateLabel(4), plus4Iso, "09:00 · Hall B", ExamStatus.IN_PROGRESS.name),
-                listOf("exam_2", "MATH 204", "Linear Algebra Midterm", shortDateLabel(9), plus9Iso, "14:00 · Hall 1B", ExamStatus.SCHEDULED.name),
-                listOf("exam_3", "HIST 110", "Modern World History", shortDateLabel(15), plus15Iso, "10:30 · Rm 110", ExamStatus.READY.name),
-            )
-            starterExams.forEach { row ->
-                batch.set(
-                    userDoc(uid).collection("exams").document(row[0]),
-                    mapOf(
-                        "userId" to uid,
-                        "courseCode" to row[1],
-                        "subject" to row[2],
-                        "examDateLabel" to row[3],
-                        "examDateIso" to row[4],
-                        "timeAndRoom" to row[5],
-                        "status" to row[6],
-                        "createdAt" to nowTs,
-                        "updatedAt" to nowTs,
-                    ),
-                )
-            }
-
+            // Clean-slate account: zero pre-filled tasks, exams, classes, or focus logs.
+            // Only provide an empty Mon-Fri / P1-P4 weekly timetable grid ready to tap and fill.
             val days = listOf(
                 Triple("day_mon", "Monday", "Mon"),
                 Triple("day_tue", "Tuesday", "Tue"),
@@ -258,65 +227,6 @@ class StudiezRepository(
                 )
             }
 
-            val starterEntries = listOf(
-                EntrySeed("day_mon", "period_1", "Physics 101", "Rm 202", false),
-                EntrySeed("day_mon", "period_2", "Organic Chem", "Rm 304", true),
-                EntrySeed("day_mon", "period_4", "Linear Alg", "Hall 1B", false),
-                EntrySeed("day_tue", "period_1", "World History", "Rm 110", false),
-                EntrySeed("day_tue", "period_2", "Biology Lab", "Lab 3", false),
-                EntrySeed("day_tue", "period_3", "Academic Writ", "Rm 105", false),
-                EntrySeed("day_wed", "period_1", "Physics 101", "Rm 202", false),
-                EntrySeed("day_wed", "period_2", "Organic Chem", "Rm 304", false),
-                EntrySeed("day_wed", "period_3", "Linear Alg", "Hall 1B", false),
-                EntrySeed("day_wed", "period_4", "Chem Seminar", "Rm 301", false),
-                EntrySeed("day_thu", "period_1", "World History", "Rm 110", false),
-                EntrySeed("day_thu", "period_3", "Biology 105", "Hall A", false),
-                EntrySeed("day_thu", "period_4", "Study Group", "Library", false),
-                EntrySeed("day_fri", "period_1", "Physics Lab", "Lab 2", false),
-                EntrySeed("day_fri", "period_2", "Organic Chem", "Rm 304", false),
-                EntrySeed("day_fri", "period_3", "Linear Alg", "Hall 1B", false),
-            )
-            starterEntries.forEach { entry ->
-                val docId = "${entry.dayId}_${entry.periodId}"
-                batch.set(
-                    userDoc(uid).collection("timetableEntries").document(docId),
-                    mapOf(
-                        "userId" to uid,
-                        "dayId" to entry.dayId,
-                        "periodId" to entry.periodId,
-                        "subject" to entry.subject,
-                        "room" to entry.room,
-                        "highlighted" to entry.highlighted,
-                        "createdAt" to nowTs,
-                        "updatedAt" to nowTs,
-                    ),
-                )
-            }
-
-            // Two starter focus sessions today = 95m matching dashboard design
-            batch.set(
-                userDoc(uid).collection("focusSessions").document("focus_1"),
-                mapOf(
-                    "userId" to uid,
-                    "label" to "Deep Study Session",
-                    "durationMinutes" to 45L,
-                    "dateIso" to todayIso,
-                    "createdAt" to nowTs,
-                    "updatedAt" to nowTs,
-                ),
-            )
-            batch.set(
-                userDoc(uid).collection("focusSessions").document("focus_2"),
-                mapOf(
-                    "userId" to uid,
-                    "label" to "Organic Chem Review",
-                    "durationMinutes" to 50L,
-                    "dateIso" to todayIso,
-                    "createdAt" to nowTs,
-                    "updatedAt" to nowTs,
-                ),
-            )
-
             batch.commit().await()
             Result.success(Unit)
         } catch (e: CancellationException) {
@@ -332,6 +242,7 @@ class StudiezRepository(
         displayName: String? = null,
         themeName: String? = null,
         glassOpacity: Double? = null,
+        transitionStyle: String? = null,
         notificationsEnabled: Boolean? = null,
         notificationPromptShown: Boolean? = null,
         timerSoundEnabled: Boolean? = null,
@@ -342,6 +253,7 @@ class StudiezRepository(
         examReminderLead: String? = null,
         rescheduledExamAlertsEnabled: Boolean? = null,
         premiumWaitlistJoined: Boolean? = null,
+        allowPremiumTheme: Boolean = false,
     ): Result<Unit> {
         val path = "users/$userId"
         return try {
@@ -356,12 +268,15 @@ class StudiezRepository(
             }
             themeName?.let {
                 val preset = StudiezThemePreset.fromLabel(it)
-                if (!preset.isPremium) {
+                if (!preset.isPremium || allowPremiumTheme) {
                     updates["themeName"] = preset.label
                 }
             }
             glassOpacity?.let {
                 updates["glassOpacity"] = it.coerceIn(0.0, 1.0)
+            }
+            transitionStyle?.let {
+                updates["transitionStyle"] = StudiezTransitionStyle.fromLabel(it).label
             }
             notificationsEnabled?.let { updates["notificationsEnabled"] = it }
             notificationPromptShown?.let { updates["notificationPromptShown"] = it }
@@ -779,6 +694,59 @@ class StudiezRepository(
         }
     }
 
+    suspend fun addNote(
+        userId: String,
+        payload: ImportedNotePayload,
+    ): Result<Unit> {
+        var path = "users/$userId/notes"
+        return try {
+            val uid = requireMatchingUserId(userId)
+            val safeTitle = payload.title.trim().ifBlank { "Untitled Note" }.take(140)
+            val safeMime = payload.mimeType.trim().ifBlank { "application/octet-stream" }.take(100)
+            val safeLocalFile = payload.localFileName.trim().take(140)
+            require(safeLocalFile.isNotEmpty()) { "Note file reference missing." }
+            val docRef = userDoc(uid).collection("notes").document()
+            path = docRef.path
+            docRef.set(
+                mapOf(
+                    "userId" to uid,
+                    "title" to safeTitle,
+                    "fileType" to payload.fileType.name,
+                    "mimeType" to safeMime,
+                    "sizeBytes" to payload.sizeBytes.coerceIn(0L, 52_428_800L),
+                    "localFileName" to safeLocalFile,
+                    "pageCount" to payload.pageCount.coerceIn(0, 2000).toLong(),
+                    "textExcerpt" to payload.textExcerpt.take(800),
+                    "createdAt" to FieldValue.serverTimestamp(),
+                    "updatedAt" to FieldValue.serverTimestamp(),
+                ),
+            ).await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.CREATE, path)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun deleteNote(
+        userId: String,
+        noteId: String,
+    ): Result<Unit> {
+        val path = "users/$userId/notes/$noteId"
+        return try {
+            val uid = requireMatchingUserId(userId)
+            userDoc(uid).collection("notes").document(noteId).delete().await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.DELETE, path)
+            Result.failure(e)
+        }
+    }
+
     suspend fun resetAllUserData(userId: String): Result<Unit> {
         val path = "users/$userId"
         return try {
@@ -815,6 +783,8 @@ class StudiezRepository(
     )
 
     companion object {
+        const val AUTHORIZED_PREMIUM_EMAIL = "hsaravanan.mks2409@gmail.com"
+
         fun todayIsoDate(): String {
             val fmt = SimpleDateFormat("yyyy-MM-dd", Locale.US)
             return fmt.format(Date())

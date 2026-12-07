@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -15,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -22,13 +24,21 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.CalendarViewWeek
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CheckCircleOutline
+import androidx.compose.material.icons.rounded.School
+import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -42,8 +52,12 @@ import com.example.data.StudyTask
 import com.example.data.TaskPriority
 import com.example.ui.components.StudiezFloatingAddButton
 import com.example.ui.components.StudiezGlassCard
+import com.example.ui.components.StudiezLiquidDropAnchor
+import com.example.ui.components.StudiezLiquidDropItem
 import com.example.ui.components.TasksEmptyStateCard
 import com.example.ui.theme.LocalStudiezColors
+import com.example.ui.theme.LocalTransitionStyle
+import com.example.ui.theme.StudiezMotion
 import com.example.viewmodel.TaskFilter
 
 @Composable
@@ -54,6 +68,10 @@ fun TasksScreen(
     onToggleTask: (StudyTask) -> Unit,
     onDeleteTask: (String) -> Unit,
     onOpenAddTask: () -> Unit,
+    onOpenAddExam: () -> Unit,
+    onOpenEditTimetable: () -> Unit,
+    onOpenCalendar: () -> Unit,
+    onOpenFocus: () -> Unit,
 ) {
     val extended = LocalStudiezColors.current
     val primary = MaterialTheme.colorScheme.primary
@@ -77,10 +95,10 @@ fun TasksScreen(
             contentPadding = PaddingValues(
                 start = 20.dp,
                 end = 20.dp,
-                top = 16.dp,
-                bottom = 148.dp,
+                top = 20.dp,
+                bottom = 168.dp,
             ),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(18.dp),
         ) {
             // Filter Chips Row
             item {
@@ -122,6 +140,10 @@ fun TasksScreen(
                 item {
                     TasksEmptyStateCard(
                         onAddTask = onOpenAddTask,
+                        onAddExam = onOpenAddExam,
+                        onEditTimetable = onOpenEditTimetable,
+                        onOpenCalendar = onOpenCalendar,
+                        onOpenFocus = onOpenFocus,
                         modifier = Modifier.padding(top = 12.dp),
                         title = if (activeFilter == TaskFilter.ALL) "No tasks yet" else "No tasks in ${activeFilter.label}",
                         subtitle = "Add your first study task to build momentum.",
@@ -138,15 +160,54 @@ fun TasksScreen(
             }
         }
 
-        // Orange Floating Add Button
-        StudiezFloatingAddButton(
-            contentDescription = "Add task",
-            onClick = onOpenAddTask,
-            testTagName = "tasks_fab_add",
+        // Anchored Unified Liquid-Drop FAB Menu
+        StudiezLiquidDropAnchor(
             modifier = Modifier
                 .align(Alignment.BottomEnd)
-                .padding(end = 20.dp, bottom = 96.dp),
-        )
+                .padding(end = 20.dp, bottom = 110.dp),
+            preferredAlignment = Alignment.BottomEnd,
+            verticalGap = 12.dp,
+            headerLabel = "TASKS · QUICK ADD",
+            menuTestTag = "tasks_liquid_add_menu",
+            items = listOf(
+                StudiezLiquidDropItem(
+                    label = "Add Task",
+                    icon = Icons.Rounded.CheckCircleOutline,
+                    testTag = "tasks_menu_add_task",
+                    onClick = onOpenAddTask,
+                ),
+                StudiezLiquidDropItem(
+                    label = "Add Exam",
+                    icon = Icons.Rounded.School,
+                    testTag = "tasks_menu_add_exam",
+                    onClick = onOpenAddExam,
+                ),
+                StudiezLiquidDropItem(
+                    label = "Edit Timetable",
+                    icon = Icons.Rounded.CalendarViewWeek,
+                    testTag = "tasks_menu_edit_timetable",
+                    onClick = onOpenEditTimetable,
+                ),
+                StudiezLiquidDropItem(
+                    label = "Open Calendar",
+                    icon = Icons.Rounded.CalendarMonth,
+                    testTag = "tasks_menu_open_calendar",
+                    onClick = onOpenCalendar,
+                ),
+                StudiezLiquidDropItem(
+                    label = "Start Focus Timer",
+                    icon = Icons.Rounded.Timer,
+                    testTag = "tasks_menu_start_focus",
+                    onClick = onOpenFocus,
+                ),
+            ),
+        ) { openMenu ->
+            StudiezFloatingAddButton(
+                contentDescription = "Quick add",
+                onClick = openMenu,
+                testTagName = "tasks_fab_add",
+            )
+        }
     }
 }
 
@@ -157,16 +218,18 @@ private fun TaskGlassItemCard(
     onDelete: () -> Unit,
 ) {
     val extended = LocalStudiezColors.current
+    val transitionStyle = LocalTransitionStyle.current
     val primary = MaterialTheme.colorScheme.primary
     val priority = task.priorityEnum
 
     StudiezGlassCard(
         modifier = Modifier
             .fillMaxWidth()
+            .animateContentSize(StudiezMotion.contentSizeSpec(transitionStyle))
             .testTag("task_item_card_${task.id}"),
-        borderColor = if (task.completed) Color.White.copy(alpha = 0.08f) else extended.glassBorder,
+        borderColor = if (task.completed) extended.glassDivider else extended.glassBorder,
         onClick = onToggle,
-        contentPadding = PaddingValues(16.dp),
+        contentPadding = PaddingValues(18.dp),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -184,7 +247,7 @@ private fun TaskGlassItemCard(
                         color = when {
                             task.completed -> primary
                             priority == TaskPriority.HIGH -> primary
-                            else -> Color.White.copy(alpha = 0.30f)
+                            else -> extended.onSurfaceMuted.copy(alpha = 0.35f)
                         },
                         shape = CircleShape,
                     ),
@@ -220,13 +283,13 @@ private fun TaskGlassItemCard(
                         overflow = TextOverflow.Ellipsis,
                     )
 
-                    Spacer(Modifier.size(8.dp))
+                    Spacer(Modifier.width(12.dp))
 
                     val (badgeBg, badgeTextColor, badgeLabel) = when {
-                        task.completed -> Triple(Color.White.copy(alpha = 0.06f), extended.onSurfaceMuted, "Done")
+                        task.completed -> Triple(extended.surfaceElevated.copy(alpha = 0.56f), extended.onSurfaceMuted, "Done")
                         priority == TaskPriority.HIGH -> Triple(primary.copy(alpha = 0.15f), primary, "High")
                         priority == TaskPriority.MED -> Triple(extended.neutralAccent.copy(alpha = 0.15f), extended.neutralAccent, "Med")
-                        else -> Triple(Color.White.copy(alpha = 0.08f), extended.onSurfaceMuted, "Low")
+                        else -> Triple(extended.surfaceElevated.copy(alpha = 0.72f), extended.onSurfaceMuted, "Low")
                     }
 
                     Box(

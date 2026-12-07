@@ -1,12 +1,18 @@
 package com.example.viewmodel
 
+import android.content.Context
+import android.net.Uri
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.ExamStatus
 import com.example.data.FocusSession
+import com.example.data.NoteFileType
 import com.example.data.StudiezRepository
+import com.example.data.StudiezTransitionStyle
 import com.example.data.StudyExam
+import com.example.data.StudyNote
+import com.example.data.StudyNoteStorage
 import com.example.data.StudyTask
 import com.example.data.TaskPriority
 import com.example.data.TimetableDay
@@ -15,6 +21,7 @@ import com.example.data.TimetablePeriod
 import com.example.data.UserProfile
 import com.google.firebase.firestore.FirebaseFirestoreException
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -23,6 +30,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -45,6 +55,13 @@ enum class TaskFilter(val label: String) {
     DONE("Done"),
 }
 
+enum class NoteFilter(val label: String) {
+    ALL("All"),
+    PDF("PDFs"),
+    IMAGE("Images"),
+    DOC("Docs"),
+}
+
 data class FocusTimerState(
     val targetMinutes: Int = 45,
     val remainingSeconds: Int = 45 * 60,
@@ -59,12 +76,40 @@ data class FocusTimerState(
             (remainingSeconds.toFloat() / totalPhaseSeconds.toFloat()).coerceIn(0f, 1f)
         }
 
+    val showsHours: Boolean
+        get() = remainingSeconds >= 3600
+
     val formattedTime: String
         get() {
-            val mins = (remainingSeconds / 60).coerceAtLeast(0)
-            val secs = (remainingSeconds % 60).coerceAtLeast(0)
-            return String.format(Locale.US, "%02d:%02d", mins, secs)
+            val safeSeconds = remainingSeconds.coerceAtLeast(0)
+            val hours = safeSeconds / 3600
+            val mins = (safeSeconds % 3600) / 60
+            val secs = safeSeconds % 60
+            return if (hours > 0) {
+                String.format(Locale.US, "%02d:%02d:%02d", hours, mins, secs)
+            } else {
+                String.format(Locale.US, "%02d:%02d", mins, secs)
+            }
         }
+
+    val formattedDurationLabel: String
+        get() = formatMinutesCompact(targetMinutes)
+
+    companion object {
+        const val MIN_FOCUS_MINUTES = 1
+        const val MAX_FOCUS_MINUTES = 24 * 60 // 24 hours (1440 minutes)
+
+        fun formatMinutesCompact(minutes: Int): String {
+            val safe = minutes.coerceIn(MIN_FOCUS_MINUTES, MAX_FOCUS_MINUTES)
+            val hrs = safe / 60
+            val mins = safe % 60
+            return when {
+                hrs == 0 -> "$mins min"
+                mins == 0 -> "$hrs hr"
+                else -> "${hrs}h ${mins}m"
+            }
+        }
+    }
 }
 
 data class StudiezDashboardData(
@@ -75,6 +120,7 @@ data class StudiezDashboardData(
     val periods: List<TimetablePeriod> = emptyList(),
     val entries: List<TimetableEntry> = emptyList(),
     val focusSessions: List<FocusSession> = emptyList(),
+    val notes: List<StudyNote> = emptyList(),
 )
 
 class StudiezViewModel(
@@ -102,10 +148,26 @@ class StudiezViewModel(
     private val _timerAlertTick = MutableStateFlow(0)
     val timerAlertTick: StateFlow<Int> = _timerAlertTick.asStateFlow()
 
+    private val _liveGlassOpacityPreview = MutableStateFlow<Float?>(null)
+    val liveGlassOpacityPreview: StateFlow<Float?> = _liveGlassOpacityPreview.asStateFlow()
+
+    private val _isUploadingNote = MutableStateFlow(false)
+    val isUploadingNote: StateFlow<Boolean> = _isUploadingNote.asStateFlow()
+
     private var timerJob: Job? = null
 
+    private val profileFlow = repository.observeProfile(currentUserId)
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val notesFlow = profileFlow
+        .map { it?.planTier.equals("Premium", ignoreCase = true) }
+        .distinctUntilChanged()
+        .flatMapLatest { isPremium ->
+            if (isPremium) repository.observeNotes(currentUserId) else flowOf(emptyList())
+        }
+
     private val combinedDataFlow = combine(
-        repository.observeProfile(currentUserId),
+        profileFlow,
         repository.observeTasks(currentUserId),
         repository.observeExams(currentUserId),
         repository.observeTimetableDays(currentUserId),
@@ -126,8 +188,9 @@ class StudiezViewModel(
         combine(
             repository.observeTimetableEntries(currentUserId),
             repository.observeFocusSessions(currentUserId),
-        ) { entries, sessions -> entries to sessions },
-    ) { partial, (entries, sessions) ->
+            notesFlow,
+        ) { entries, sessions, notes -> Triple(entries, sessions, notes) },
+    ) { partial, (entries, sessions, notes) ->
         StudiezDashboardData(
             profile = partial.profile,
             tasks = partial.tasks.sortedWith(
@@ -139,6 +202,7 @@ class StudiezViewModel(
             periods = partial.periods,
             entries = entries,
             focusSessions = sessions,
+            notes = notes,
         )
     }
 
@@ -258,9 +322,10 @@ class StudiezViewModel(
     }
 
     // --- Timetable actions ---
-    fun addDay(currentCount: Int) {
+    fun addDay(currentCount: Int, customName: String? = null) {
         val defaultNames = listOf("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
-        val nextName = defaultNames.getOrElse(currentCount) { "Day ${currentCount + 1}" }
+        val nextName = customName?.takeIf { it.isNotBlank() }
+            ?: defaultNames.getOrElse(currentCount) { "Day ${currentCount + 1}" }
         viewModelScope.launch {
             repository.addTimetableDay(currentUserId, nextName, currentCount.toLong())
                 .onFailure { _statusMessage.value = it.localizedMessage ?: "Could not add day" }
@@ -282,10 +347,10 @@ class StudiezViewModel(
         }
     }
 
-    fun addPeriod(currentCount: Int) {
+    fun addPeriod(currentCount: Int, customTime: String? = null) {
         val nextIdx = currentCount + 1
         val hour = (8 + currentCount * 2).coerceAtMost(21)
-        val time = String.format(Locale.US, "%02d:00", hour)
+        val time = customTime?.takeIf { it.isNotBlank() } ?: String.format(Locale.US, "%02d:00", hour)
         viewModelScope.launch {
             repository.addTimetablePeriod(
                 userId = currentUserId,
@@ -341,7 +406,25 @@ class StudiezViewModel(
     fun adjustFocusMinutes(delta: Int) {
         if (_focusState.value.isRunning) return
         _focusState.update { state ->
-            val updated = (state.targetMinutes + delta).coerceIn(5, 180)
+            val updated = (state.targetMinutes + delta).coerceIn(
+                FocusTimerState.MIN_FOCUS_MINUTES,
+                FocusTimerState.MAX_FOCUS_MINUTES,
+            )
+            state.copy(
+                targetMinutes = updated,
+                remainingSeconds = updated * 60,
+                isBreakPhase = false,
+            )
+        }
+    }
+
+    fun setFocusMinutes(minutes: Int) {
+        if (_focusState.value.isRunning) return
+        val updated = minutes.coerceIn(
+            FocusTimerState.MIN_FOCUS_MINUTES,
+            FocusTimerState.MAX_FOCUS_MINUTES,
+        )
+        _focusState.update { state ->
             state.copy(
                 targetMinutes = updated,
                 remainingSeconds = updated * 60,
@@ -395,6 +478,16 @@ class StudiezViewModel(
                         _statusMessage.value = "Break complete — ready for next session."
                         _timerAlertTick.update { it + 1 }
                     }
+                } else {
+                    _focusState.update {
+                        it.copy(
+                            isRunning = false,
+                            isBreakPhase = false,
+                            remainingSeconds = it.targetMinutes * 60,
+                        )
+                    }
+                    _statusMessage.value = "Break complete — ready for next session."
+                    _timerAlertTick.update { it + 1 }
                 }
             }
         }
@@ -444,17 +537,39 @@ class StudiezViewModel(
         }
     }
 
-    fun updateThemePreset(themeName: String) {
+    fun updateThemePreset(themeName: String, allowPremium: Boolean = false) {
         viewModelScope.launch {
-            repository.updateProfilePreferences(currentUserId, themeName = themeName)
+            repository.updateProfilePreferences(
+                userId = currentUserId,
+                themeName = themeName,
+                allowPremiumTheme = allowPremium,
+            )
                 .onFailure { _statusMessage.value = it.localizedMessage ?: "Could not update theme" }
         }
     }
 
+    fun previewGlassOpacity(opacity: Float) {
+        _liveGlassOpacityPreview.value = opacity.coerceIn(0f, 1f)
+    }
+
     fun updateGlassOpacity(opacity: Float) {
+        val clamped = opacity.coerceIn(0f, 1f)
+        _liveGlassOpacityPreview.value = clamped
         viewModelScope.launch {
-            repository.updateProfilePreferences(currentUserId, glassOpacity = opacity.toDouble())
-                .onFailure { _statusMessage.value = it.localizedMessage ?: "Could not update glass opacity" }
+            repository.updateProfilePreferences(currentUserId, glassOpacity = clamped.toDouble())
+                .onSuccess { _liveGlassOpacityPreview.value = null }
+                .onFailure {
+                    _liveGlassOpacityPreview.value = null
+                    _statusMessage.value = it.localizedMessage ?: "Could not update glass opacity"
+                }
+        }
+    }
+
+    fun updateTransitionStyle(style: StudiezTransitionStyle) {
+        viewModelScope.launch {
+            repository.updateProfilePreferences(currentUserId, transitionStyle = style.label)
+                .onSuccess { _statusMessage.value = "Transition: ${style.label}" }
+                .onFailure { _statusMessage.value = it.localizedMessage ?: "Could not update transition" }
         }
     }
 
@@ -569,6 +684,57 @@ class StudiezViewModel(
         }
         root.put("focusSessions", sessionsArr)
         return root.toString(2)
+    }
+
+    fun uploadNote(
+        context: Context,
+        uri: Uri,
+        preferredType: NoteFileType? = null,
+    ) {
+        if (_isUploadingNote.value) return
+        viewModelScope.launch {
+            _isUploadingNote.value = true
+            try {
+                val imported = StudyNoteStorage.importNoteFromUri(context, uri, preferredType)
+                imported.fold(
+                    onSuccess = { payload ->
+                        repository.addNote(currentUserId, payload)
+                            .onSuccess {
+                                _statusMessage.value = "Uploaded ${payload.title}"
+                            }
+                            .onFailure { err ->
+                                StudyNoteStorage.deleteLocalFile(context, payload.localFileName)
+                                _statusMessage.value = err.localizedMessage ?: "Could not save note"
+                            }
+                    },
+                    onFailure = { err ->
+                        _statusMessage.value = err.localizedMessage ?: "Could not import selected file"
+                    },
+                )
+            } finally {
+                _isUploadingNote.value = false
+            }
+        }
+    }
+
+    fun deleteNote(
+        context: Context,
+        note: StudyNote,
+    ) {
+        viewModelScope.launch {
+            repository.deleteNote(currentUserId, note.id)
+                .onSuccess {
+                    StudyNoteStorage.deleteLocalFile(context, note.localFileName)
+                    _statusMessage.value = "Removed ${note.title}"
+                }
+                .onFailure { err ->
+                    _statusMessage.value = err.localizedMessage ?: "Could not remove note"
+                }
+        }
+    }
+
+    fun showInfoMessage(message: String) {
+        _statusMessage.value = message
     }
 
     fun resetAllData() {

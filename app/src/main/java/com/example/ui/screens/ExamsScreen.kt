@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -21,18 +22,25 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Event
+import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.CalendarViewWeek
+import androidx.compose.material.icons.rounded.CheckCircleOutline
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.School
+import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -44,6 +52,8 @@ import com.example.data.StudyExam
 import com.example.ui.components.ExamsEmptyStateCard
 import com.example.ui.components.StudiezFloatingAddButton
 import com.example.ui.components.StudiezGlassCard
+import com.example.ui.components.StudiezLiquidDropAnchor
+import com.example.ui.components.StudiezLiquidDropItem
 import com.example.ui.components.StudiezTopBar
 import com.example.ui.theme.LocalStudiezColors
 import com.example.ui.theme.StudiezMonoStyles
@@ -53,14 +63,18 @@ import com.example.viewmodel.StudiezViewModel
 fun ExamsScreen(
     exams: List<StudyExam>,
     bottomContentPadding: Dp,
+    aiLocked: Boolean,
     onOpenDrawer: () -> Unit,
     onOpenPremiumSheet: () -> Unit,
     onAddExamClick: () -> Unit,
+    onAddTaskClick: () -> Unit,
+    onEditTimetableClick: () -> Unit,
+    onOpenCalendarClick: () -> Unit,
+    onOpenFocusClick: () -> Unit,
     onCycleStatus: (StudyExam) -> Unit,
     onDeleteExam: (String) -> Unit,
 ) {
     val extended = LocalStudiezColors.current
-    val primary = MaterialTheme.colorScheme.primary
 
     Box(modifier = Modifier.fillMaxSize()) {
         Column(modifier = Modifier.fillMaxSize()) {
@@ -68,6 +82,7 @@ fun ExamsScreen(
                 title = stringResource(R.string.nav_exams),
                 onMenuClick = onOpenDrawer,
                 onAiClick = onOpenPremiumSheet,
+                aiLocked = aiLocked,
             )
 
             Box(
@@ -81,10 +96,10 @@ fun ExamsScreen(
                     contentPadding = PaddingValues(
                         start = 20.dp,
                         end = 20.dp,
-                        top = 20.dp,
-                        bottom = bottomContentPadding + 84.dp,
+                        top = 22.dp,
+                        bottom = bottomContentPadding + 88.dp,
                     ),
-                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(20.dp),
                 ) {
                     item {
                         Row(
@@ -107,7 +122,13 @@ fun ExamsScreen(
 
                     if (exams.isEmpty()) {
                         item {
-                            ExamsEmptyStateCard(onAddExam = onAddExamClick)
+                            ExamsEmptyStateCard(
+                                onAddExam = onAddExamClick,
+                                onAddTask = onAddTaskClick,
+                                onEditTimetable = onEditTimetableClick,
+                                onOpenCalendar = onOpenCalendarClick,
+                                onOpenFocus = onOpenFocusClick,
+                            )
                         }
                     } else {
                         itemsIndexed(exams, key = { _, exam -> exam.id }) { index, exam ->
@@ -123,14 +144,53 @@ fun ExamsScreen(
             }
         }
 
-        StudiezFloatingAddButton(
-            contentDescription = stringResource(R.string.add_exam),
-            onClick = onAddExamClick,
-            testTagName = "exams_fab_add",
+        StudiezLiquidDropAnchor(
             modifier = Modifier
                 .align(Alignment.BottomEnd)
                 .padding(end = 20.dp, bottom = bottomContentPadding + 14.dp),
-        )
+            preferredAlignment = Alignment.BottomEnd,
+            verticalGap = 12.dp,
+            headerLabel = "EXAMS · QUICK ADD",
+            menuTestTag = "exams_liquid_add_menu",
+            items = listOf(
+                StudiezLiquidDropItem(
+                    label = "Add Exam",
+                    icon = Icons.Rounded.School,
+                    testTag = "exams_menu_add_exam",
+                    onClick = onAddExamClick,
+                ),
+                StudiezLiquidDropItem(
+                    label = "Add Task",
+                    icon = Icons.Rounded.CheckCircleOutline,
+                    testTag = "exams_menu_add_task",
+                    onClick = onAddTaskClick,
+                ),
+                StudiezLiquidDropItem(
+                    label = "Edit Timetable",
+                    icon = Icons.Rounded.CalendarViewWeek,
+                    testTag = "exams_menu_edit_timetable",
+                    onClick = onEditTimetableClick,
+                ),
+                StudiezLiquidDropItem(
+                    label = "Open Calendar",
+                    icon = Icons.Rounded.CalendarMonth,
+                    testTag = "exams_menu_open_calendar",
+                    onClick = onOpenCalendarClick,
+                ),
+                StudiezLiquidDropItem(
+                    label = "Start Focus Timer",
+                    icon = Icons.Rounded.Timer,
+                    testTag = "exams_menu_start_focus",
+                    onClick = onOpenFocusClick,
+                ),
+            ),
+        ) { openMenu ->
+            StudiezFloatingAddButton(
+                contentDescription = stringResource(R.string.add_exam),
+                onClick = openMenu,
+                testTagName = "exams_fab_add",
+            )
+        }
     }
 }
 
@@ -158,9 +218,9 @@ private fun ExamGlassCard(
             primary,
         )
         ExamStatus.READY -> Triple(
-            Color(0xFF34D399).copy(alpha = 0.16f),
-            Color(0xFF34D399).copy(alpha = 0.38f),
-            Color(0xFF34D399),
+            primary,
+            primary,
+            MaterialTheme.colorScheme.onPrimary,
         )
         ExamStatus.SCHEDULED -> Triple(
             extended.surfaceElevated.copy(alpha = 0.72f),
@@ -174,7 +234,7 @@ private fun ExamGlassCard(
             .fillMaxWidth()
             .testTag("exam_card_${exam.id}"),
         borderColor = if (isNextExam) primary.copy(alpha = 0.30f) else extended.glassBorder,
-        contentPadding = PaddingValues(18.dp),
+        contentPadding = PaddingValues(20.dp),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -198,6 +258,8 @@ private fun ExamGlassCard(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
+
+            Spacer(Modifier.width(12.dp))
 
             Box(
                 modifier = Modifier
@@ -249,6 +311,8 @@ private fun ExamGlassCard(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
+
+            Spacer(Modifier.width(10.dp))
 
             Row(
                 verticalAlignment = Alignment.CenterVertically,

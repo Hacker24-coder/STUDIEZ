@@ -19,7 +19,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.CalendarToday
 import androidx.compose.material.icons.rounded.Remove
+import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -29,7 +31,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -41,6 +45,8 @@ import com.example.R
 import com.example.data.TimetableDay
 import com.example.data.TimetablePeriod
 import com.example.ui.components.StudiezGlassCard
+import com.example.ui.components.StudiezLiquidDropAnchor
+import com.example.ui.components.StudiezLiquidDropItem
 import com.example.ui.components.StudiezTopBar
 import com.example.ui.theme.LocalStudiezColors
 
@@ -49,10 +55,10 @@ fun EditTimetableScreen(
     days: List<TimetableDay>,
     periods: List<TimetablePeriod>,
     onBack: () -> Unit,
-    onAddDay: () -> Unit,
+    onAddDay: (customName: String?) -> Unit,
     onRenameDay: (dayId: String, newName: String) -> Unit,
     onDeleteDay: (dayId: String) -> Unit,
-    onAddPeriod: () -> Unit,
+    onAddPeriod: (customTime: String?) -> Unit,
     onRenamePeriod: (periodId: String, newLabel: String, index: Int) -> Unit,
     onDeletePeriod: (periodId: String) -> Unit,
 ) {
@@ -144,27 +150,54 @@ fun EditTimetableScreen(
                             style = MaterialTheme.typography.titleLarge,
                             color = MaterialTheme.colorScheme.onSurface,
                         )
-                        Row(
-                            modifier = Modifier
-                                .testTag("edit_timetable_add_day")
-                                .clip(CircleShape)
-                                .background(primary.copy(alpha = 0.15f))
-                                .clickable(onClick = onAddDay)
-                                .padding(horizontal = 14.dp, vertical = 7.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Add,
-                                contentDescription = null,
-                                tint = primary,
-                                modifier = Modifier.size(16.dp),
-                            )
-                            Text(
-                                text = "Add day",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = primary,
-                            )
+                        StudiezLiquidDropAnchor(
+                            preferredAlignment = Alignment.TopEnd,
+                            verticalGap = 8.dp,
+                            headerLabel = "ADD DAY",
+                            menuTestTag = "edit_timetable_add_day_menu",
+                            items = listOf(
+                                StudiezLiquidDropItem(
+                                    label = "Next Weekday",
+                                    icon = Icons.Rounded.CalendarToday,
+                                    testTag = "add_day_option_next",
+                                    onClick = { onAddDay(null) },
+                                ),
+                                StudiezLiquidDropItem(
+                                    label = "Saturday",
+                                    icon = Icons.Rounded.CalendarToday,
+                                    testTag = "add_day_option_saturday",
+                                    onClick = { onAddDay("Saturday") },
+                                ),
+                                StudiezLiquidDropItem(
+                                    label = "Sunday",
+                                    icon = Icons.Rounded.CalendarToday,
+                                    testTag = "add_day_option_sunday",
+                                    onClick = { onAddDay("Sunday") },
+                                ),
+                            ),
+                        ) { openMenu ->
+                            Row(
+                                modifier = Modifier
+                                    .testTag("edit_timetable_add_day")
+                                    .clip(CircleShape)
+                                    .background(primary.copy(alpha = 0.15f))
+                                    .clickable(onClick = openMenu)
+                                    .padding(horizontal = 14.dp, vertical = 7.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Add,
+                                    contentDescription = null,
+                                    tint = primary,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                                Text(
+                                    text = "Add day",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = primary,
+                                )
+                            }
                         }
                     }
 
@@ -232,27 +265,60 @@ fun EditTimetableScreen(
                             style = MaterialTheme.typography.titleLarge,
                             color = MaterialTheme.colorScheme.onSurface,
                         )
-                        Row(
-                            modifier = Modifier
-                                .testTag("edit_timetable_add_period")
-                                .clip(CircleShape)
-                                .background(primary.copy(alpha = 0.15f))
-                                .clickable(onClick = onAddPeriod)
-                                .padding(horizontal = 14.dp, vertical = 7.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Add,
-                                contentDescription = null,
-                                tint = primary,
-                                modifier = Modifier.size(16.dp),
-                            )
-                            Text(
-                                text = "Add period",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = primary,
-                            )
+                        StudiezLiquidDropAnchor(
+                            preferredAlignment = Alignment.TopEnd,
+                            verticalGap = 8.dp,
+                            headerLabel = "ADD PERIOD",
+                            menuTestTag = "edit_timetable_add_period_menu",
+                            items = listOf(
+                                StudiezLiquidDropItem(
+                                    label = "Next Slot",
+                                    icon = Icons.Rounded.Schedule,
+                                    testTag = "add_period_option_next",
+                                    onClick = { onAddPeriod(null) },
+                                ),
+                                StudiezLiquidDropItem(
+                                    label = "Morning · 08:00",
+                                    icon = Icons.Rounded.Schedule,
+                                    testTag = "add_period_option_morning",
+                                    onClick = { onAddPeriod("08:00") },
+                                ),
+                                StudiezLiquidDropItem(
+                                    label = "Afternoon · 14:00",
+                                    icon = Icons.Rounded.Schedule,
+                                    testTag = "add_period_option_afternoon",
+                                    onClick = { onAddPeriod("14:00") },
+                                ),
+                                StudiezLiquidDropItem(
+                                    label = "Evening · 18:00",
+                                    icon = Icons.Rounded.Schedule,
+                                    testTag = "add_period_option_evening",
+                                    onClick = { onAddPeriod("18:00") },
+                                ),
+                            ),
+                        ) { openMenu ->
+                            Row(
+                                modifier = Modifier
+                                    .testTag("edit_timetable_add_period")
+                                    .clip(CircleShape)
+                                    .background(primary.copy(alpha = 0.15f))
+                                    .clickable(onClick = openMenu)
+                                    .padding(horizontal = 14.dp, vertical = 7.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Add,
+                                    contentDescription = null,
+                                    tint = primary,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                                Text(
+                                    text = "Add period",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = primary,
+                                )
+                            }
                         }
                     }
 

@@ -100,21 +100,6 @@ fun AuthScreen(
             .navigationBarsPadding(),
         contentAlignment = Alignment.Center,
     ) {
-        // Subtle ambient charcoal-to-orange atmospheric glow
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(
-                    Brush.radialGradient(
-                        colors = listOf(
-                            primary.copy(alpha = 0.08f),
-                            Color.Transparent,
-                        ),
-                        radius = 900f,
-                    ),
-                ),
-        )
-
         Column(
             modifier = Modifier
                 .fillMaxSize()

@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -22,6 +23,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CalendarViewWeek
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.CheckCircleOutline
 import androidx.compose.material.icons.rounded.ChevronLeft
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.School
@@ -30,7 +32,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -52,8 +57,12 @@ import com.example.data.TimetableEntry
 import com.example.data.TimetablePeriod
 import com.example.ui.components.CalendarEmptyStateCard
 import com.example.ui.components.StudiezCircularIconButton
+import com.example.ui.components.StudiezFloatingAddButton
 import com.example.ui.components.StudiezGlassCard
+import com.example.ui.components.StudiezLiquidDropAnchor
+import com.example.ui.components.StudiezLiquidDropItem
 import com.example.ui.components.StudiezTopBar
+import com.example.ui.theme.LocalFontScale
 import com.example.ui.theme.LocalStudiezColors
 import com.example.ui.theme.StudiezMonoStyles
 import java.text.SimpleDateFormat
@@ -76,14 +85,21 @@ fun CalendarScreen(
     entries: List<TimetableEntry>,
     focusSessions: List<FocusSession>,
     bottomContentPadding: Dp,
+    aiLocked: Boolean,
     onOpenDrawer: () -> Unit,
     onOpenPremiumSheet: () -> Unit,
     onShiftMonth: (Int) -> Unit,
     onSelectDate: (String) -> Unit,
     onToggleTask: (StudyTask) -> Unit,
     onAddTaskClick: () -> Unit,
+    onAddExamClick: () -> Unit,
+    onEditTimetableClick: () -> Unit,
+    onOpenFocusClick: () -> Unit,
 ) {
     val extended = LocalStudiezColors.current
+    val fontScale = LocalFontScale.current.coerceAtLeast(1f)
+    val dayCellHeight = (44f * fontScale).dp
+    val dayBubbleSize = (38f * fontScale).dp
     val primary = MaterialTheme.colorScheme.primary
     val todayIso = remember { StudiezRepository.todayIsoDate() }
 
@@ -143,34 +159,36 @@ fun CalendarScreen(
     val totalAgendaCount =
         selectedDayClasses.size + selectedDayTasks.size + selectedDayExams.size + selectedDaySessions.size
 
-    Column(modifier = Modifier.fillMaxSize()) {
-        StudiezTopBar(
-            title = stringResource(R.string.nav_calendar),
-            onMenuClick = onOpenDrawer,
-            onAiClick = onOpenPremiumSheet,
-        )
+    Box(modifier = Modifier.fillMaxSize()) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            StudiezTopBar(
+                title = stringResource(R.string.nav_calendar),
+                onMenuClick = onOpenDrawer,
+                onAiClick = onOpenPremiumSheet,
+                aiLocked = aiLocked,
+            )
 
-        Box(
-            modifier = Modifier.fillMaxSize(),
-            contentAlignment = Alignment.TopCenter,
-        ) {
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .widthIn(max = 720.dp),
-                contentPadding = PaddingValues(
-                    start = 20.dp,
-                    end = 20.dp,
-                    top = 20.dp,
-                    bottom = bottomContentPadding + 28.dp,
-                ),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
+            Box(
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = Alignment.TopCenter,
             ) {
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .widthIn(max = 720.dp),
+                    contentPadding = PaddingValues(
+                        start = 20.dp,
+                        end = 20.dp,
+                        top = 22.dp,
+                        bottom = bottomContentPadding + 88.dp,
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(22.dp),
+                ) {
                 // Month Grid Glass Card
                 item {
                     StudiezGlassCard(
                         modifier = Modifier.fillMaxWidth(),
-                        contentPadding = PaddingValues(18.dp),
+                        contentPadding = PaddingValues(20.dp),
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -226,7 +244,7 @@ fun CalendarScreen(
                                             Spacer(
                                                 modifier = Modifier
                                                     .weight(1f)
-                                                    .height(44.dp),
+                                                    .height(dayCellHeight),
                                             )
                                         } else {
                                             val isSelected = cell.isoDate == selectedDateIso
@@ -236,7 +254,7 @@ fun CalendarScreen(
                                             Box(
                                                 modifier = Modifier
                                                     .weight(1f)
-                                                    .height(44.dp)
+                                                    .height(dayCellHeight)
                                                     .testTag("calendar_day_${cell.isoDate}")
                                                     .clip(CircleShape)
                                                     .clickable { onSelectDate(cell.isoDate) },
@@ -244,7 +262,7 @@ fun CalendarScreen(
                                             ) {
                                                 Box(
                                                     modifier = Modifier
-                                                        .size(38.dp)
+                                                        .size(dayBubbleSize)
                                                         .clip(CircleShape)
                                                         .background(
                                                             if (isSelected) primary else Color.Transparent,
@@ -299,7 +317,10 @@ fun CalendarScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Column {
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(3.dp),
+                        ) {
                             Text(
                                 text = selectedDateFormatted,
                                 style = MaterialTheme.typography.titleLarge,
@@ -311,6 +332,7 @@ fun CalendarScreen(
                                 color = extended.onSurfaceMuted,
                             )
                         }
+                        Spacer(Modifier.width(12.dp))
                         Box(
                             modifier = Modifier
                                 .clip(CircleShape)
@@ -329,7 +351,12 @@ fun CalendarScreen(
 
                 if (totalAgendaCount == 0) {
                     item {
-                        CalendarEmptyStateCard(onPlanDay = onAddTaskClick)
+                        CalendarEmptyStateCard(
+                            onPlanDay = onAddTaskClick,
+                            onAddExam = onAddExamClick,
+                            onEditTimetable = onEditTimetableClick,
+                            onOpenFocus = onOpenFocusClick,
+                        )
                     }
                 }
 
@@ -499,6 +526,7 @@ fun CalendarScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                         ) {
                             Row(
+                                modifier = Modifier.weight(1f),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                             ) {
@@ -516,7 +544,10 @@ fun CalendarScreen(
                                         modifier = Modifier.size(20.dp),
                                     )
                                 }
-                                Column {
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                                ) {
                                     Text(
                                         text = session.label.ifBlank { "Focus session" },
                                         style = MaterialTheme.typography.titleMedium,
@@ -529,6 +560,7 @@ fun CalendarScreen(
                                     )
                                 }
                             }
+                            Spacer(Modifier.width(12.dp))
                             Text(
                                 text = "${session.durationMinutes} min",
                                 style = StudiezMonoStyles.Medium,
@@ -538,6 +570,49 @@ fun CalendarScreen(
                     }
                 }
             }
+        }
+        }
+
+        StudiezLiquidDropAnchor(
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .padding(end = 20.dp, bottom = bottomContentPadding + 14.dp),
+            preferredAlignment = Alignment.BottomEnd,
+            verticalGap = 12.dp,
+            headerLabel = "CALENDAR · QUICK ADD",
+            menuTestTag = "calendar_liquid_add_menu",
+            items = listOf(
+                StudiezLiquidDropItem(
+                    label = "Add Task",
+                    icon = Icons.Rounded.CheckCircleOutline,
+                    testTag = "calendar_menu_add_task",
+                    onClick = onAddTaskClick,
+                ),
+                StudiezLiquidDropItem(
+                    label = "Add Exam",
+                    icon = Icons.Rounded.School,
+                    testTag = "calendar_menu_add_exam",
+                    onClick = onAddExamClick,
+                ),
+                StudiezLiquidDropItem(
+                    label = "Edit Timetable",
+                    icon = Icons.Rounded.CalendarViewWeek,
+                    testTag = "calendar_menu_edit_timetable",
+                    onClick = onEditTimetableClick,
+                ),
+                StudiezLiquidDropItem(
+                    label = "Start Focus Timer",
+                    icon = Icons.Rounded.Timer,
+                    testTag = "calendar_menu_start_focus",
+                    onClick = onOpenFocusClick,
+                ),
+            ),
+        ) { openMenu ->
+            StudiezFloatingAddButton(
+                contentDescription = "Quick add",
+                onClick = openMenu,
+                testTagName = "calendar_fab_add",
+            )
         }
     }
 }

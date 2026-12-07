@@ -22,7 +22,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -46,6 +45,7 @@ import com.example.ui.theme.StudiezSurfaceBlack
 @Composable
 fun ThemesScreen(
     activeThemeName: String,
+    isPremium: Boolean,
     waitlistJoined: Boolean,
     onBack: () -> Unit,
     onSelectTheme: (StudiezThemePreset) -> Unit,
@@ -55,7 +55,7 @@ fun ThemesScreen(
 
     val extended = LocalStudiezColors.current
     val primary = MaterialTheme.colorScheme.primary
-    val activePreset = StudiezThemePreset.fromLabel(activeThemeName)
+    val activePreset = StudiezThemePreset.resolveForTier(activeThemeName, isPremium)
 
     Column(modifier = Modifier.fillMaxSize()) {
         StudiezTopBar(
@@ -83,19 +83,24 @@ fun ThemesScreen(
                         color = MaterialTheme.colorScheme.onSurface,
                     )
                     Text(
-                        text = "Free themes and locked Premium previews.",
+                        text = if (isPremium) {
+                            "Select any theme for your workspace."
+                        } else {
+                            "Free themes and additional Premium themes."
+                        },
                         style = MaterialTheme.typography.bodyMedium,
                         color = extended.onSurfaceMuted,
                     )
                 }
 
                 StudiezThemePreset.entries.forEach { preset ->
-                    val isActive = activePreset == preset && !preset.isPremium
+                    val isLocked = preset.isPremium && !isPremium
+                    val isActive = activePreset == preset && !isLocked
                     val (outerBg, innerDot) = when (preset) {
                         StudiezThemePreset.CHARCOAL -> StudiezSurface to StudiezOnSurface
                         StudiezThemePreset.OFF_WHITE -> StudiezOnSurface to StudiezSurface
-                        StudiezThemePreset.ORANGE_BLACK -> StudiezSurfaceBlack to StudiezPrimary
-                        StudiezThemePreset.ORANGE_WHITE -> StudiezOnSurface to StudiezPrimary
+                        StudiezThemePreset.ORANGE_BLACK -> StudiezSurfaceBlack to Color(0xFFFF7A1A)
+                        StudiezThemePreset.ORANGE_WHITE -> StudiezOnSurface to Color(0xFFFF7A1A)
                     }
 
                     StudiezGlassCard(
@@ -142,7 +147,7 @@ fun ThemesScreen(
                                             style = MaterialTheme.typography.titleMedium,
                                             color = MaterialTheme.colorScheme.onSurface,
                                         )
-                                        if (preset.isPremium) {
+                                        if (isLocked) {
                                             Box(
                                                 modifier = Modifier
                                                     .clip(CircleShape)
@@ -169,44 +174,30 @@ fun ThemesScreen(
                                 }
                             }
 
-                            when {
-                                isActive -> Icon(
+                            if (isActive) {
+                                Icon(
                                     imageVector = Icons.Rounded.CheckCircle,
                                     contentDescription = "Active theme",
                                     tint = primary,
                                     modifier = Modifier.size(22.dp),
                                 )
-
-                                preset.isPremium -> Box(
-                                    modifier = Modifier
-                                        .size(36.dp)
-                                        .clip(CircleShape)
-                                        .background(extended.surfaceElevated.copy(alpha = 0.85f))
-                                        .border(1.dp, extended.glassBorder, CircleShape),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Lock,
-                                        contentDescription = "Premium locked",
-                                        tint = extended.onSurfaceMuted,
-                                        modifier = Modifier.size(18.dp),
-                                    )
-                                }
                             }
                         }
                     }
                 }
 
-                Spacer(Modifier.weight(1f, fill = true))
-                Spacer(Modifier.height(12.dp))
+                if (!isPremium) {
+                    Spacer(Modifier.weight(1f, fill = true))
+                    Spacer(Modifier.height(12.dp))
 
-                StudiezPrimaryButton(
-                    text = if (waitlistJoined) "You're on the Premium waitlist" else "Join Premium waitlist",
-                    enabled = !waitlistJoined,
-                    onClick = onJoinWaitlist,
-                    modifier = Modifier.fillMaxWidth(),
-                    testTagName = "themes_join_waitlist_button",
-                )
+                    StudiezPrimaryButton(
+                        text = if (waitlistJoined) "You're on the Premium waitlist" else "Join Premium waitlist",
+                        enabled = !waitlistJoined,
+                        onClick = onJoinWaitlist,
+                        modifier = Modifier.fillMaxWidth(),
+                        testTagName = "themes_join_waitlist_button",
+                    )
+                }
             }
         }
     }

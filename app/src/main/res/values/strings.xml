@@ -12,6 +12,7 @@
     <string name="nav_focus">Focus</string>
     <string name="nav_focus_timer">Focus Timer</string>
     <string name="nav_notes">Notes</string>
+    <string name="nav_ai">AI</string>
     <string name="nav_pricing">Pricing</string>
     <string name="nav_settings">Settings</string>
     <string name="sign_in_with_google">Sign in with Google</string>
@@ -47,4 +48,12 @@
     <string name="cd_delete">Delete</string>
     <string name="cd_ai_premium">AI Study Assistant</string>
     <string name="cd_logo">STUDIEZ Logo</string>
+    <string name="widget_tasks_label">STUDIEZ Tasks</string>
+    <string name="widget_tasks_desc">View your pending study tasks and quick-add new ones.</string>
+    <string name="widget_exam_label">STUDIEZ Next Exam</string>
+    <string name="widget_exam_desc">Live countdown to your next scheduled exam.</string>
+    <string name="widget_timetable_label">STUDIEZ Timetable</string>
+    <string name="widget_timetable_desc">Glance at today\'s scheduled classes and rooms.</string>
+    <string name="widget_focus_label">STUDIEZ Focus Timer</string>
+    <string name="widget_focus_desc">Track today\'s focus minutes and jump into a session.</string>
 </resources>

@@ -1,7 +1,9 @@
 package com.example.ui.components
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
@@ -53,13 +55,18 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -71,13 +78,20 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.R
+import com.example.ui.theme.LocalFontScale
+import com.example.ui.theme.LocalGlassLevel
 import com.example.ui.theme.LocalGlassOpacity
 import com.example.ui.theme.LocalStudiezColors
 import com.example.ui.theme.StudiezLogoFill
@@ -107,18 +121,71 @@ fun StudiezGlassCard(
 ) {
     val extended = LocalStudiezColors.current
     val glassAlpha = alphaOverride ?: LocalGlassOpacity.current
+    val glassLevel = if (alphaOverride != null) 0.92f else LocalGlassLevel.current
+    val clearness = (1f - glassLevel).coerceIn(0f, 1f)
     val shape = RoundedCornerShape(cornerRadius)
+
+    // Pure Black & White frosted / liquid glass: zero orange tint, zero white fog shadows.
+    val glassFillTintTop = if (extended.isLight) {
+        Color.White.copy(alpha = 0.22f + glassLevel * 0.34f)
+    } else {
+        Color(0xFF1A1A1E).copy(alpha = 0.16f + glassLevel * 0.24f)
+    }
+    val glassFillTintBottom = if (extended.isLight) {
+        Color(0xFFE8E8ED).copy(alpha = 0.10f + glassLevel * 0.18f)
+    } else {
+        Color(0xFF060607).copy(alpha = 0.22f + glassLevel * 0.28f)
+    }
+
+    val useCustomBorder = borderColor != extended.glassBorder
+    val rimBorderBrush = if (useCustomBorder) {
+        Brush.linearGradient(colors = listOf(borderColor, borderColor.copy(alpha = 0.70f), borderColor))
+    } else if (extended.isLight) {
+        Brush.linearGradient(
+            colors = listOf(
+                Color.Black.copy(alpha = 0.16f + clearness * 0.08f),
+                Color.Black.copy(alpha = 0.08f),
+                Color.Black.copy(alpha = 0.14f + clearness * 0.06f),
+            ),
+        )
+    } else {
+        Brush.linearGradient(
+            colors = listOf(
+                Color.White.copy(alpha = 0.24f + clearness * 0.18f),
+                Color.White.copy(alpha = 0.09f + clearness * 0.06f),
+                Color.White.copy(alpha = 0.16f + clearness * 0.12f),
+            ),
+        )
+    }
+
     val baseModifier = modifier
         .clip(shape)
         .background(extended.surfaceCard.copy(alpha = glassAlpha))
-        .border(1.dp, borderColor, shape)
+        .background(
+            brush = Brush.verticalGradient(
+                colors = listOf(glassFillTintTop, glassFillTintBottom),
+            ),
+        )
+        .border(width = (1.0f + clearness * 0.35f).dp, brush = rimBorderBrush, shape = shape)
         .drawBehind {
-            // Subtle top specular highlight simulating inset 0 1px 0 rgba(255,255,255,0.08)
+            val radiusPx = cornerRadius.toPx()
+            // Crisp hairline top edge catch for liquid-glass definition (pure monochrome, zero halo)
             drawLine(
-                color = extended.glassHighlight,
-                start = Offset(cornerRadius.toPx() * 0.4f, 1.dp.toPx()),
-                end = Offset(size.width - cornerRadius.toPx() * 0.4f, 1.dp.toPx()),
-                strokeWidth = 1.dp.toPx(),
+                brush = Brush.horizontalGradient(
+                    colors = listOf(
+                        Color.Transparent,
+                        if (extended.isLight) {
+                            Color.White.copy(alpha = 0.72f)
+                        } else {
+                            Color.White.copy(alpha = 0.14f + clearness * 0.20f)
+                        },
+                        Color.Transparent,
+                    ),
+                ),
+                start = Offset(radiusPx * 0.35f, 1.dp.toPx()),
+                end = Offset(size.width - radiusPx * 0.35f, 1.dp.toPx()),
+                strokeWidth = 1.1.dp.toPx(),
+                cap = StrokeCap.Round,
             )
         }
         .let { if (onClick != null) it.clickable(onClick = onClick) else it }
@@ -165,18 +232,64 @@ fun StudiezTopBar(
     onMenuClick: (() -> Unit)? = null,
     onBackClick: (() -> Unit)? = null,
     onAiClick: (() -> Unit)? = null,
+    aiLocked: Boolean = false,
     trailingContent: (@Composable () -> Unit)? = null,
 ) {
     val extended = LocalStudiezColors.current
-    val glassAlpha = LocalGlassOpacity.current
+    val glassLevel = LocalGlassLevel.current
     val shape = RoundedCornerShape(bottomStart = 24.dp, bottomEnd = 24.dp)
+    val topBarAlpha = (0.92f + glassLevel * 0.07f).coerceIn(0.92f, 0.99f)
 
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(extended.surfaceCard.copy(alpha = (glassAlpha + 0.08f).coerceAtMost(0.95f)))
-            .border(1.dp, extended.glassBorder, shape)
+            .background(extended.surfaceCard.copy(alpha = topBarAlpha))
+            .background(
+                brush = Brush.verticalGradient(
+                    colors = if (extended.isLight) {
+                        listOf(Color.White.copy(alpha = 0.30f), Color.Transparent)
+                    } else {
+                        listOf(Color.Transparent, Color.Black.copy(alpha = 0.18f))
+                    },
+                ),
+            )
+            .drawWithContent {
+                drawContent()
+                val strokePx = 1.dp.toPx()
+                val half = strokePx / 2f
+                val radius = 24.dp.toPx().coerceAtMost(size.height / 2f)
+                val bottomPath = Path().apply {
+                    arcTo(
+                        rect = Rect(
+                            left = half,
+                            top = size.height - 2f * radius + half,
+                            right = 2f * radius - half,
+                            bottom = size.height - half,
+                        ),
+                        startAngleDegrees = 180f,
+                        sweepAngleDegrees = -90f,
+                        forceMoveTo = true,
+                    )
+                    lineTo(size.width - radius, size.height - half)
+                    arcTo(
+                        rect = Rect(
+                            left = size.width - 2f * radius + half,
+                            top = size.height - 2f * radius + half,
+                            right = size.width - half,
+                            bottom = size.height - half,
+                        ),
+                        startAngleDegrees = 90f,
+                        sweepAngleDegrees = -90f,
+                        forceMoveTo = false,
+                    )
+                }
+                drawPath(
+                    path = bottomPath,
+                    color = extended.glassBorder,
+                    style = Stroke(width = strokePx),
+                )
+            }
             .statusBarsPadding()
             .padding(horizontal = 20.dp, vertical = 12.dp),
     ) {
@@ -209,11 +322,15 @@ fun StudiezTopBar(
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center,
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(horizontal = 10.dp),
             )
 
             when {
                 trailingContent != null -> trailingContent()
-                onAiClick != null -> StudiezAiBadge(onClick = onAiClick)
+                onAiClick != null -> StudiezAiBadge(onClick = onAiClick, isLocked = aiLocked)
                 else -> Spacer(Modifier.size(40.dp))
             }
         }
@@ -224,6 +341,7 @@ fun StudiezTopBar(
 fun StudiezAiBadge(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    isLocked: Boolean = false,
 ) {
     val primary = MaterialTheme.colorScheme.primary
     Row(
@@ -231,21 +349,23 @@ fun StudiezAiBadge(
             .minimumInteractiveComponentSize()
             .testTag("ai_premium_badge")
             .clip(CircleShape)
-            .background(primary.copy(alpha = 0.16f))
-            .border(1.dp, primary.copy(alpha = 0.42f), CircleShape)
+            .background(primary.copy(alpha = if (isLocked) 0.14f else 0.18f))
+            .border(1.dp, primary.copy(alpha = if (isLocked) 0.40f else 0.48f), CircleShape)
             .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 6.dp),
+            .padding(horizontal = 14.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(5.dp),
     ) {
-        Icon(
-            imageVector = Icons.Rounded.AutoAwesome,
-            contentDescription = stringResource(R.string.cd_ai_premium),
-            tint = primary,
-            modifier = Modifier.size(16.dp),
-        )
+        if (!isLocked) {
+            Icon(
+                imageVector = Icons.Rounded.AutoAwesome,
+                contentDescription = stringResource(R.string.cd_ai_premium),
+                tint = primary,
+                modifier = Modifier.size(15.dp),
+            )
+        }
         Text(
-            text = "AI",
+            text = if (isLocked) "Free" else "AI",
             style = MaterialTheme.typography.labelMedium,
             color = primary,
         )
@@ -259,52 +379,121 @@ fun StudiezBottomNavBar(
     modifier: Modifier = Modifier,
 ) {
     val extended = LocalStudiezColors.current
-    val glassAlpha = LocalGlassOpacity.current
     val primary = MaterialTheme.colorScheme.primary
+    val surfaceColor = MaterialTheme.colorScheme.surface
+    val pillShape = RoundedCornerShape(28.dp)
 
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .navigationBarsPadding()
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Row(
-            modifier = Modifier
+    val currentDensity = LocalDensity.current
+    val appFontScale = LocalFontScale.current
+    val navDensity = remember(currentDensity, appFontScale) {
+        val boundedMultiplier = minOf(appFontScale, 1.06f) / appFontScale.coerceAtLeast(0.5f)
+        Density(
+            density = currentDensity.density,
+            fontScale = currentDensity.fontScale * boundedMultiplier,
+        )
+    }
+
+    // Protective fade scrim underneath the floating frosted capsule prevents scrolled content
+    // from bleeding behind the 5 navigation icons and labels.
+    CompositionLocalProvider(LocalDensity provides navDensity) {
+        Box(
+            modifier = modifier
                 .fillMaxWidth()
-                .clip(CircleShape)
-                .background(extended.surfaceCard.copy(alpha = (glassAlpha + 0.14f).coerceAtMost(0.96f)))
-                .border(1.dp, extended.glassBorder, CircleShape)
-                .padding(horizontal = 6.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.SpaceAround,
-            verticalAlignment = Alignment.CenterVertically,
+                .background(
+                    brush = Brush.verticalGradient(
+                        colors = listOf(
+                            Color.Transparent,
+                            surfaceColor.copy(alpha = 0.82f),
+                            surfaceColor.copy(alpha = 0.96f),
+                        ),
+                    ),
+                )
+                .navigationBarsPadding()
+                .padding(start = 14.dp, end = 14.dp, top = 14.dp, bottom = 10.dp),
+            contentAlignment = Alignment.Center,
         ) {
-            BottomNavTab.entries.forEach { tab ->
-                val isSelected = currentRoute == tab.route
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .testTag("bottom_nav_${tab.route}")
-                        .clip(CircleShape)
-                        .background(if (isSelected) primary.copy(alpha = 0.15f) else Color.Transparent)
-                        .clickable(role = Role.Tab) { onSelectTab(tab) }
-                        .padding(vertical = 6.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(2.dp),
-                ) {
-                    Icon(
-                        imageVector = if (isSelected) tab.filledIcon else tab.outlinedIcon,
-                        contentDescription = stringResource(tab.labelRes),
-                        tint = if (isSelected) primary else extended.onSurfaceMuted,
-                        modifier = Modifier.size(20.dp),
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .shadow(
+                        elevation = 14.dp,
+                        shape = pillShape,
+                        ambientColor = Color.Black.copy(alpha = 0.45f),
+                        spotColor = Color.Black.copy(alpha = 0.45f),
                     )
-                    Text(
-                        text = stringResource(tab.labelRes),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = if (isSelected) primary else extended.onSurfaceMuted,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+                    .clip(pillShape)
+                    .background(extended.surfaceCard.copy(alpha = 0.98f))
+                    .background(
+                        brush = Brush.verticalGradient(
+                            colors = if (extended.isLight) {
+                                listOf(Color.White.copy(alpha = 0.40f), Color.White.copy(alpha = 0.10f))
+                            } else {
+                                listOf(Color(0xFF222227).copy(alpha = 0.22f), Color.Black.copy(alpha = 0.24f))
+                            },
+                        ),
                     )
+                    .border(
+                        width = 1.dp,
+                        color = if (extended.isLight) {
+                            Color(0xFF151517).copy(alpha = 0.14f)
+                        } else {
+                            Color.White.copy(alpha = 0.12f)
+                        },
+                        shape = pillShape,
+                    )
+                    .padding(horizontal = 6.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                BottomNavTab.entries.forEach { tab ->
+                    val isSelected = currentRoute == tab.route
+                    val pillBg by animateColorAsState(
+                        targetValue = if (isSelected) primary.copy(alpha = 0.18f) else Color.Transparent,
+                        animationSpec = tween(durationMillis = 220),
+                        label = "navTabBg",
+                    )
+                    val contentTint by animateColorAsState(
+                        targetValue = if (isSelected) primary else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f),
+                        animationSpec = tween(durationMillis = 220),
+                        label = "navTabTint",
+                    )
+                    val iconSize by animateDpAsState(
+                        targetValue = if (isSelected) 22.dp else 20.dp,
+                        animationSpec = tween(durationMillis = 200),
+                        label = "navTabIconSize",
+                    )
+
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("bottom_nav_${tab.route}")
+                            .clip(RoundedCornerShape(22.dp))
+                            .background(pillBg)
+                            .clickable(role = Role.Tab) { onSelectTab(tab) }
+                            .padding(horizontal = 2.dp, vertical = 8.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(3.dp),
+                    ) {
+                        Icon(
+                            imageVector = if (isSelected) tab.filledIcon else tab.outlinedIcon,
+                            contentDescription = stringResource(tab.labelRes),
+                            tint = contentTint,
+                            modifier = Modifier.size(iconSize),
+                        )
+                        Text(
+                            text = stringResource(tab.labelRes),
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontSize = 10.5.sp,
+                                lineHeight = 14.sp,
+                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                                letterSpacing = 0.sp,
+                            ),
+                            color = contentTint,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
             }
         }
@@ -370,7 +559,12 @@ fun StudiezPrimaryButton(
             )
             Spacer(Modifier.width(6.dp))
         }
-        Text(text = text, style = MaterialTheme.typography.labelLarge)
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelLarge,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
@@ -397,7 +591,12 @@ fun StudiezSecondaryButton(
         border = BorderStroke(1.dp, extended.glassBorder),
         contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
     ) {
-        Text(text = text, style = MaterialTheme.typography.labelLarge)
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelLarge,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 

@@ -10,9 +10,19 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.CalendarViewWeek
+import androidx.compose.material.icons.rounded.CheckCircleOutline
+import androidx.compose.material.icons.rounded.School
+import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -30,11 +40,16 @@ import com.example.R
 import com.example.ui.theme.LocalStudiezColors
 
 /**
- * Empty State cards matching 20 · Empty States HTML with custom minimal line-art vectors.
+ * Empty State cards with custom minimal line-art vectors and anchored Liquid-Drop add menus
+ * so every Add / Plan CTA across the app consistently unfurls a frosted dropdown menu.
  */
 @Composable
 fun TasksEmptyStateCard(
     onAddTask: () -> Unit,
+    onAddExam: () -> Unit = {},
+    onEditTimetable: () -> Unit = {},
+    onOpenCalendar: () -> Unit = {},
+    onOpenFocus: () -> Unit = {},
     modifier: Modifier = Modifier,
     title: String = "No tasks yet",
     subtitle: String = "Add your first study task to build momentum.",
@@ -105,11 +120,50 @@ fun TasksEmptyStateCard(
                 )
             }
 
-            StudiezPrimaryButton(
-                text = stringResource(R.string.add_task),
-                onClick = onAddTask,
-                testTagName = "empty_tasks_add_button",
-            )
+            StudiezLiquidDropAnchor(
+                preferredAlignment = Alignment.TopCenter,
+                verticalGap = 10.dp,
+                headerLabel = "QUICK ADD",
+                menuTestTag = "empty_tasks_liquid_menu",
+                items = listOf(
+                    StudiezLiquidDropItem(
+                        label = "Add Task",
+                        icon = Icons.Rounded.CheckCircleOutline,
+                        testTag = "empty_tasks_menu_task",
+                        onClick = onAddTask,
+                    ),
+                    StudiezLiquidDropItem(
+                        label = "Add Exam",
+                        icon = Icons.Rounded.School,
+                        testTag = "empty_tasks_menu_exam",
+                        onClick = onAddExam,
+                    ),
+                    StudiezLiquidDropItem(
+                        label = "Edit Timetable",
+                        icon = Icons.Rounded.CalendarViewWeek,
+                        testTag = "empty_tasks_menu_timetable",
+                        onClick = onEditTimetable,
+                    ),
+                    StudiezLiquidDropItem(
+                        label = "Open Calendar",
+                        icon = Icons.Rounded.CalendarMonth,
+                        testTag = "empty_tasks_menu_calendar",
+                        onClick = onOpenCalendar,
+                    ),
+                    StudiezLiquidDropItem(
+                        label = "Start Focus Timer",
+                        icon = Icons.Rounded.Timer,
+                        testTag = "empty_tasks_menu_focus",
+                        onClick = onOpenFocus,
+                    ),
+                ),
+            ) { openMenu ->
+                StudiezPrimaryButton(
+                    text = stringResource(R.string.add_task),
+                    onClick = openMenu,
+                    testTagName = "empty_tasks_add_button",
+                )
+            }
         }
     }
 }
@@ -117,6 +171,10 @@ fun TasksEmptyStateCard(
 @Composable
 fun ExamsEmptyStateCard(
     onAddExam: () -> Unit,
+    onAddTask: () -> Unit = {},
+    onEditTimetable: () -> Unit = {},
+    onOpenCalendar: () -> Unit = {},
+    onOpenFocus: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val extended = LocalStudiezColors.current
@@ -181,11 +239,50 @@ fun ExamsEmptyStateCard(
                 )
             }
 
-            StudiezPrimaryButton(
-                text = stringResource(R.string.add_exam),
-                onClick = onAddExam,
-                testTagName = "empty_exams_add_button",
-            )
+            StudiezLiquidDropAnchor(
+                preferredAlignment = Alignment.TopCenter,
+                verticalGap = 10.dp,
+                headerLabel = "QUICK ADD",
+                menuTestTag = "empty_exams_liquid_menu",
+                items = listOf(
+                    StudiezLiquidDropItem(
+                        label = "Add Exam",
+                        icon = Icons.Rounded.School,
+                        testTag = "empty_exams_menu_exam",
+                        onClick = onAddExam,
+                    ),
+                    StudiezLiquidDropItem(
+                        label = "Add Task",
+                        icon = Icons.Rounded.CheckCircleOutline,
+                        testTag = "empty_exams_menu_task",
+                        onClick = onAddTask,
+                    ),
+                    StudiezLiquidDropItem(
+                        label = "Edit Timetable",
+                        icon = Icons.Rounded.CalendarViewWeek,
+                        testTag = "empty_exams_menu_timetable",
+                        onClick = onEditTimetable,
+                    ),
+                    StudiezLiquidDropItem(
+                        label = "Open Calendar",
+                        icon = Icons.Rounded.CalendarMonth,
+                        testTag = "empty_exams_menu_calendar",
+                        onClick = onOpenCalendar,
+                    ),
+                    StudiezLiquidDropItem(
+                        label = "Start Focus Timer",
+                        icon = Icons.Rounded.Timer,
+                        testTag = "empty_exams_menu_focus",
+                        onClick = onOpenFocus,
+                    ),
+                ),
+            ) { openMenu ->
+                StudiezPrimaryButton(
+                    text = stringResource(R.string.add_exam),
+                    onClick = openMenu,
+                    testTagName = "empty_exams_add_button",
+                )
+            }
         }
     }
 }
@@ -193,6 +290,9 @@ fun ExamsEmptyStateCard(
 @Composable
 fun CalendarEmptyStateCard(
     onPlanDay: () -> Unit,
+    onAddExam: () -> Unit = {},
+    onEditTimetable: () -> Unit = {},
+    onOpenFocus: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val extended = LocalStudiezColors.current
@@ -259,11 +359,44 @@ fun CalendarEmptyStateCard(
                 )
             }
 
-            StudiezPrimaryButton(
-                text = "Plan day",
-                onClick = onPlanDay,
-                testTagName = "calendar_empty_add_task",
-            )
+            StudiezLiquidDropAnchor(
+                preferredAlignment = Alignment.TopCenter,
+                verticalGap = 10.dp,
+                headerLabel = "PLAN DAY",
+                menuTestTag = "empty_calendar_liquid_menu",
+                items = listOf(
+                    StudiezLiquidDropItem(
+                        label = "Add Task",
+                        icon = Icons.Rounded.CheckCircleOutline,
+                        testTag = "empty_calendar_menu_task",
+                        onClick = onPlanDay,
+                    ),
+                    StudiezLiquidDropItem(
+                        label = "Add Exam",
+                        icon = Icons.Rounded.School,
+                        testTag = "empty_calendar_menu_exam",
+                        onClick = onAddExam,
+                    ),
+                    StudiezLiquidDropItem(
+                        label = "Edit Timetable",
+                        icon = Icons.Rounded.CalendarViewWeek,
+                        testTag = "empty_calendar_menu_timetable",
+                        onClick = onEditTimetable,
+                    ),
+                    StudiezLiquidDropItem(
+                        label = "Start Focus Timer",
+                        icon = Icons.Rounded.Timer,
+                        testTag = "empty_calendar_menu_focus",
+                        onClick = onOpenFocus,
+                    ),
+                ),
+            ) { openMenu ->
+                StudiezPrimaryButton(
+                    text = "Plan day",
+                    onClick = openMenu,
+                    testTagName = "calendar_empty_add_task",
+                )
+            }
         }
     }
 }

@@ -40,6 +40,7 @@ import com.example.ui.theme.LocalStudiezColors
 
 @Composable
 fun PricingScreen(
+    isPremium: Boolean,
     waitlistJoined: Boolean,
     onBack: () -> Unit,
     onJoinWaitlist: () -> Unit,
@@ -101,7 +102,7 @@ fun PricingScreen(
                                 color = MaterialTheme.colorScheme.onSurface,
                             )
                             Text(
-                                text = "Your current plan",
+                                text = if (isPremium) "Included" else "Your current plan",
                                 style = MaterialTheme.typography.labelMedium,
                                 color = extended.onSurfaceMuted,
                             )
@@ -164,7 +165,7 @@ fun PricingScreen(
                                         .padding(horizontal = 8.dp, vertical = 2.dp),
                                 ) {
                                     Text(
-                                        text = "Coming soon",
+                                        text = if (isPremium) "Active" else "Paid plan",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = primary,
                                     )
@@ -204,31 +205,36 @@ fun PricingScreen(
 
                     Spacer(Modifier.height(20.dp))
 
-                    StudiezPrimaryButton(
-                        text = if (waitlistJoined) "You're on the Premium waitlist" else "Join Premium waitlist",
-                        enabled = !waitlistJoined,
-                        onClick = onJoinWaitlist,
-                        modifier = Modifier.fillMaxWidth(),
-                        testTagName = "pricing_join_waitlist_button",
-                    )
+                    if (isPremium) {
+                        StudiezPrimaryButton(
+                            text = "Open AI Study Assistant",
+                            onClick = onOpenAiAssistant,
+                            modifier = Modifier.fillMaxWidth(),
+                            testTagName = "pricing_open_ai_button",
+                        )
+                        Spacer(Modifier.height(10.dp))
+                        StudiezSecondaryButton(
+                            text = "Browse themes",
+                            onClick = onOpenThemes,
+                            modifier = Modifier.fillMaxWidth(),
+                            testTagName = "pricing_preview_themes_button",
+                        )
+                    } else {
+                        StudiezPrimaryButton(
+                            text = if (waitlistJoined) "You're on the Premium waitlist" else "Join Paid Premium waitlist",
+                            enabled = !waitlistJoined,
+                            onClick = onJoinWaitlist,
+                            modifier = Modifier.fillMaxWidth(),
+                            testTagName = "pricing_join_waitlist_button",
+                        )
 
-                    Spacer(Modifier.height(10.dp))
+                        Spacer(Modifier.height(10.dp))
 
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
                         StudiezSecondaryButton(
                             text = "Preview themes",
                             onClick = onOpenThemes,
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier.fillMaxWidth(),
                             testTagName = "pricing_preview_themes_button",
-                        )
-                        StudiezSecondaryButton(
-                            text = "Try Gemini AI",
-                            onClick = onOpenAiAssistant,
-                            modifier = Modifier.weight(1f),
-                            testTagName = "pricing_try_ai_button",
                         )
                     }
                 }

@@ -22,6 +22,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.CalendarViewWeek
 import androidx.compose.material.icons.outlined.CheckBox
@@ -32,7 +33,6 @@ import androidx.compose.material.icons.outlined.School
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -43,6 +43,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
@@ -62,27 +63,43 @@ fun StudiezSideDrawerContent(
     onClose: () -> Unit,
 ) {
     val extended = LocalStudiezColors.current
-    val primary = MaterialTheme.colorScheme.primary
+    val isPremium = profile.planTier.equals("Premium", ignoreCase = true)
+    val drawerShape = RoundedCornerShape(topEnd = 28.dp, bottomEnd = 28.dp)
 
+    // Permanently frosted, opaque glass backing independent of the Liquid Glass slider
+    // so the Home Dashboard never bleeds through or overlays the menu list.
     ModalDrawerSheet(
         modifier = Modifier
-            .widthIn(max = 310.dp)
+            .widthIn(max = 312.dp)
             .fillMaxHeight()
             .border(
                 width = 1.dp,
-                color = extended.glassBorder,
-                shape = RoundedCornerShape(topEnd = 24.dp, bottomEnd = 24.dp),
+                color = if (extended.isLight) {
+                    Color(0xFF151517).copy(alpha = 0.14f)
+                } else {
+                    Color.White.copy(alpha = 0.12f)
+                },
+                shape = drawerShape,
             ),
-        drawerContainerColor = extended.surfaceCard.copy(alpha = 0.94f),
+        drawerContainerColor = extended.surfaceCard,
         drawerContentColor = MaterialTheme.colorScheme.onSurface,
-        drawerShape = RoundedCornerShape(topEnd = 24.dp, bottomEnd = 24.dp),
+        drawerShape = drawerShape,
     ) {
         Column(
             modifier = Modifier
                 .fillMaxHeight()
+                .background(
+                    brush = Brush.verticalGradient(
+                        colors = if (extended.isLight) {
+                            listOf(Color.White.copy(alpha = 0.40f), Color.White.copy(alpha = 0.12f))
+                        } else {
+                            listOf(Color(0xFF1E1E22).copy(alpha = 0.16f), Color.Black.copy(alpha = 0.22f))
+                        },
+                    ),
+                )
                 .statusBarsPadding()
                 .navigationBarsPadding()
-                .padding(horizontal = 20.dp, vertical = 16.dp),
+                .padding(horizontal = 20.dp, vertical = 18.dp),
             verticalArrangement = Arrangement.SpaceBetween,
         ) {
             Column(
@@ -143,7 +160,7 @@ fun StudiezSideDrawerContent(
                 HorizontalDivider(color = extended.glassDivider)
 
                 // Navigation List
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     DrawerNavItem(
                         label = stringResource(R.string.nav_dashboard),
                         icon = Icons.Outlined.GridView,
@@ -190,17 +207,27 @@ fun StudiezSideDrawerContent(
                         label = stringResource(R.string.nav_notes),
                         icon = Icons.Outlined.Description,
                         selected = currentRoute == "notes",
-                        isPremiumLocked = true,
+                        showPremiumBadge = !isPremium,
                         onClick = { onNavigate("notes") },
                         testTagName = "drawer_item_notes",
                     )
                     DrawerNavItem(
-                        label = stringResource(R.string.nav_pricing),
-                        icon = Icons.Outlined.LocalOffer,
-                        selected = currentRoute == "pricing",
-                        onClick = { onNavigate("pricing") },
-                        testTagName = "drawer_item_pricing",
+                        label = stringResource(R.string.nav_ai),
+                        icon = Icons.Outlined.AutoAwesome,
+                        selected = currentRoute == "ai_assistant",
+                        showPremiumBadge = !isPremium,
+                        onClick = { onNavigate("ai_assistant") },
+                        testTagName = "drawer_item_ai",
                     )
+                    if (!isPremium) {
+                        DrawerNavItem(
+                            label = stringResource(R.string.nav_pricing),
+                            icon = Icons.Outlined.LocalOffer,
+                            selected = currentRoute == "pricing",
+                            onClick = { onNavigate("pricing") },
+                            testTagName = "drawer_item_pricing",
+                        )
+                    }
                     DrawerNavItem(
                         label = stringResource(R.string.nav_settings),
                         icon = Icons.Outlined.Settings,
@@ -263,20 +290,22 @@ fun StudiezSideDrawerContent(
                         }
                     }
 
-                    Spacer(Modifier.width(8.dp))
+                    if (!isPremium) {
+                        Spacer(Modifier.width(8.dp))
 
-                    Box(
-                        modifier = Modifier
-                            .clip(CircleShape)
-                            .background(extended.neutralAccent.copy(alpha = 0.15f))
-                            .border(1.dp, extended.glassBorder, CircleShape)
-                            .padding(horizontal = 10.dp, vertical = 4.dp),
-                    ) {
-                        Text(
-                            text = profile.planTier,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = extended.neutralAccent,
-                        )
+                        Box(
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .background(extended.neutralAccent.copy(alpha = 0.15f))
+                                .border(1.dp, extended.glassBorder, CircleShape)
+                                .padding(horizontal = 10.dp, vertical = 4.dp),
+                        ) {
+                            Text(
+                                text = profile.planTier,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = extended.neutralAccent,
+                            )
+                        }
                     }
                 }
             }
@@ -291,7 +320,7 @@ private fun DrawerNavItem(
     selected: Boolean,
     onClick: () -> Unit,
     testTagName: String,
-    isPremiumLocked: Boolean = false,
+    showPremiumBadge: Boolean = false,
 ) {
     val extended = LocalStudiezColors.current
     val primary = MaterialTheme.colorScheme.primary
@@ -338,20 +367,12 @@ private fun DrawerNavItem(
                     .background(primary),
             )
 
-            isPremiumLocked -> Row(
+            showPremiumBadge -> Box(
                 modifier = Modifier
                     .clip(CircleShape)
                     .background(primary.copy(alpha = 0.15f))
                     .padding(horizontal = 8.dp, vertical = 3.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                Icon(
-                    imageVector = Icons.Rounded.Lock,
-                    contentDescription = null,
-                    tint = primary,
-                    modifier = Modifier.size(12.dp),
-                )
                 Text(
                     text = "Premium",
                     style = MaterialTheme.typography.labelSmall,
